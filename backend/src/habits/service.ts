@@ -52,7 +52,7 @@ class HabitsService {
   async list(userId: string): Promise<Habit[]> {
     return this.db.habit.findMany({
       where: { userId, deletedAt: null },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 

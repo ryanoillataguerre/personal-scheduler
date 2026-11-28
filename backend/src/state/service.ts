@@ -39,7 +39,15 @@ class StateService {
           { habitId: { not: null }, periodEnd: { gt: dayStart } },
         ],
       },
-      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+      // A habit's occurrences share its creation time, so they are put in
+      // date order. The id settles anything still tied, so the order is the
+      // same on every request.
+      orderBy: [
+        { priority: 'asc' },
+        { createdAt: 'asc' },
+        { periodStart: 'asc' },
+        { id: 'asc' },
+      ],
     });
 
     const plan: PlanInfo = {
