@@ -1,8 +1,10 @@
 node_modules
 dist
 .env
-# Where docker-compose.yml keeps the database and its dumps by default
-pgdata
-backups
+# The leading slash keeps these to the folders next to docker-compose.yml.
+# Without it, "backups" would also hide backend/src/backups, which is code.
+# Where docker-compose.yml keeps the database and its dumps by default:
+/pgdata
+/backups
 # The SQLite version's database. Left alone until the import is settled.
-data
+/data

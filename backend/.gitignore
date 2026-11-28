@@ -1,4 +1,5 @@
 node_modules
 dist
 .env
-backups
+# Dumps written by "Back up now" when run outside Docker (BACKUP_DIR=./backups)
+/backups
