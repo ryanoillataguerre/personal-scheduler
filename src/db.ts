@@ -124,6 +124,11 @@ export const db = {
     if (!st) statements.set(sql, (st = raw.prepare(sql) as unknown as Statement));
     return st;
   },
+  /** Fold the write-ahead log into the database file and release it. Call once, on shutdown. */
+  close() {
+    statements.clear();
+    raw.close();
+  },
 };
 
 let depth = 0;

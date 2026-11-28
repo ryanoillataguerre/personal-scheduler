@@ -16,5 +16,8 @@ COPY package.json ./
 COPY public ./public
 VOLUME /data
 EXPOSE 8787
-HEALTHCHECK --interval=1m --timeout=5s CMD node -e "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# Checked every 2 seconds while starting, so a deploy is reported healthy as
+# soon as the server answers, then every 30 seconds.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8787)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/server.js"]

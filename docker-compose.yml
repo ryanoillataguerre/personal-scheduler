@@ -1,16 +1,29 @@
+# Works two ways from the same file:
+#   - on its own:    docker compose up -d --build
+#   - under Coolify: Docker Compose build pack, pointed at this file
+# Each ${NAME:-default} can be set in a .env file next to this file, or under
+# Environment Variables in Coolify. Nothing needs setting for a first run.
 services:
   dayloop:
     build: .
     restart: unless-stopped
-    env_file: .env
+    environment:
+      TZ: ${TZ:-America/Los_Angeles}
+      BASE_URL: ${BASE_URL:-http://localhost:8787}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      CALENDAR_NAME: ${CALENDAR_NAME:-Dayloop}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_DIR: /backups
     ports:
       # Only this machine can reach the port directly. Tailscale Serve (see the
-      # README) is what makes it reachable from your phone.
+      # README) is what makes it reachable from your phone. Dayloop has no
+      # login, so do not widen this and do not give it a domain in Coolify.
       - "127.0.0.1:8787:8787"
-    environment:
-      BACKUP_DIR: /backups
     volumes:
-      # Both are plain folders next to this file, not Docker-managed volumes,
-      # so removing or rebuilding the container never touches them.
-      - ./data:/data
-      - ./backups:/backups
+      # Plain folders on the machine, not Docker-managed volumes, so removing
+      # or rebuilding the container never touches them. By default they sit
+      # next to this file; HOST_DATA_DIR and HOST_BACKUP_DIR move them to an
+      # absolute path of your choosing (recommended under Coolify).
+      - ${HOST_DATA_DIR:-./data}:/data
+      - ${HOST_BACKUP_DIR:-./backups}:/backups
