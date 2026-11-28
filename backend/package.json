@@ -14,7 +14,7 @@
     "dev": "tsx watch src/services/api-service.ts",
     "test": "tsx --test $(find src scripts -name '*.test.ts' ! -name '*.integration.test.ts')",
     "test:integration": "docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from test-runner",
-    "test:integration:local": "tsx --test --test-concurrency=1 $(find src scripts -name '*.integration.test.ts')",
+    "test:integration:local": "NODE_OPTIONS=--disable-warning=ExperimentalWarning tsx --test --test-concurrency=1 $(find src scripts -name '*.integration.test.ts')",
     "lint": "eslint 'src/**/*.ts' 'scripts/**/*.ts'",
     "lint:fix": "eslint 'src/**/*.ts' 'scripts/**/*.ts' --fix",
     "generate": "prisma generate",
