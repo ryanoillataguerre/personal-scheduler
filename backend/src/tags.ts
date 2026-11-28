@@ -10,12 +10,22 @@ const MAX_LENGTH = 30;
  * tag; returns them sorted and unique.
  */
 export function normTags(v: unknown): string[] {
-  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
   const clean = list
-    .map((x) => String(x).replace(/,/g, " ").replace(/^#+/, "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, MAX_LENGTH).trim())
-    .filter((x) => x !== "");
+    .map((x) =>
+      String(x)
+        .replace(/,/g, ' ')
+        .replace(/^#+/, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase()
+        .slice(0, MAX_LENGTH)
+        .trim()
+    )
+    .filter((x) => x !== '');
   return [...new Set(clean)].sort().slice(0, MAX_TAGS);
 }
 
 /** The stored form: comma-separated, or null when there are none. */
-export const storeTags = (tags: string[]): string | null => tags.join(",") || null;
+export const storeTags = (tags: string[]): string | null =>
+  tags.join(',') || null;

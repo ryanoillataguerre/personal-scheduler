@@ -1,9 +1,9 @@
 // SQLite storage. One file on disk, no server to run. Uses the SQLite that
 // ships inside Node, so there is nothing native to compile.
-import { DatabaseSync } from "node:sqlite";
-import fs from "node:fs";
-import path from "node:path";
-import { DEFAULT_HOURS, upgradeHours, type Hours } from "./hours.js";
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DEFAULT_HOURS, upgradeHours, type Hours } from './hours.js';
 
 export interface TaskRow {
   id: number;
@@ -18,7 +18,7 @@ export interface TaskRow {
   tags: string | null;
   notes: string;
   /** "lapsed": a habit occurrence whose day or week ended before it was done. */
-  status: "open" | "done" | "lapsed";
+  status: 'open' | 'done' | 'lapsed';
   missed_count: number;
   created_at: number;
   completed_at: number | null;
@@ -36,7 +36,7 @@ export interface TaskRow {
   max_per_day_min: number | null;
 }
 
-export type HabitKind = "daily" | "days" | "hours";
+export type HabitKind = 'daily' | 'days' | 'hours';
 
 export interface HabitRow {
   id: number;
@@ -72,7 +72,7 @@ export interface BlockRow {
   task_id: number;
   start: number;
   end: number;
-  status: "planned" | "done";
+  status: 'planned' | 'done';
   event_id: string | null;
   synced: number;
   /** Minutes credited to the task when the block was marked done (it may have been cut short). */
@@ -97,25 +97,28 @@ export interface Settings {
 }
 
 const DEFAULT_SETTINGS: Settings = {
-  zone: process.env.TZ || "America/Los_Angeles",
+  zone: process.env.TZ || 'America/Los_Angeles',
   graceMin: 15,
   horizonDays: 14,
   bufferMin: 0,
   reminderMin: 0,
-  busyCalendars: ["primary"],
+  busyCalendars: ['primary'],
   deadlineCushionHours: 24,
 };
 
-export const dataDir = process.env.DATA_DIR || path.resolve("data");
+export const dataDir = process.env.DATA_DIR || path.resolve('data');
 fs.mkdirSync(dataDir, { recursive: true });
-const raw = new DatabaseSync(path.join(dataDir, "dayloop.db"));
-raw.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
+const raw = new DatabaseSync(path.join(dataDir, 'dayloop.db'));
+raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
 type Param = string | number | null;
 interface Statement {
   get(...params: Param[]): unknown;
   all(...params: Param[]): unknown[];
-  run(...params: Param[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+  run(...params: Param[]): {
+    changes: number | bigint;
+    lastInsertRowid: number | bigint;
+  };
 }
 const statements = new Map<string, Statement>();
 /** Small wrapper so callers get reusable statements and can name their row types. */
@@ -123,7 +126,8 @@ export const db = {
   exec: (sql: string) => raw.exec(sql),
   prepare(sql: string): Statement {
     let st = statements.get(sql);
-    if (!st) statements.set(sql, (st = raw.prepare(sql) as unknown as Statement));
+    if (!st)
+      statements.set(sql, (st = raw.prepare(sql) as unknown as Statement));
     return st;
   },
   /** Fold the write-ahead log into the database file and release it. Call once, on shutdown. */
@@ -137,14 +141,14 @@ let depth = 0;
 /** Run `fn` as one all-or-nothing change. Nested calls join the outer one. */
 export function tx<T>(fn: () => T): T {
   if (depth > 0) return fn();
-  db.exec("BEGIN IMMEDIATE");
+  db.exec('BEGIN IMMEDIATE');
   depth++;
   try {
     const result = fn();
-    db.exec("COMMIT");
+    db.exec('COMMIT');
     return result;
   } catch (e) {
-    db.exec("ROLLBACK");
+    db.exec('ROLLBACK');
     throw e;
   } finally {
     depth--;
@@ -203,33 +207,64 @@ db.exec(`
 // Earlier versions gave a task one "location". It is now a list of the named
 // blocks of hours the task may go in, stored comma-separated, so an old single
 // value reads as a list of one.
-for (const table of ["tasks", "habits"]) {
-  const cols = new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
-  if (cols.has("location") && !cols.has("blocks")) db.exec(`ALTER TABLE ${table} RENAME COLUMN location TO blocks`);
+for (const table of ['tasks', 'habits']) {
+  const cols = new Set(
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map(
+      (c) => c.name
+    )
+  );
+  if (cols.has('location') && !cols.has('blocks'))
+    db.exec(`ALTER TABLE ${table} RENAME COLUMN location TO blocks`);
 }
 
 // Columns added after the first release. Existing databases gain them here.
-const taskColumns = new Set((db.prepare("PRAGMA table_info(tasks)").all() as { name: string }[]).map((c) => c.name));
-for (const col of ["habit_id", "period_start", "period_end", "max_chunk_min", "max_per_day_min"]) {
-  if (!taskColumns.has(col)) db.exec(`ALTER TABLE tasks ADD COLUMN ${col} INTEGER`);
-}
-if (!taskColumns.has("due_date")) db.exec("ALTER TABLE tasks ADD COLUMN due_date TEXT");
-if (!taskColumns.has("start_date")) db.exec("ALTER TABLE tasks ADD COLUMN start_date TEXT");
-const habitColumns = new Set((db.prepare("PRAGMA table_info(habits)").all() as { name: string }[]).map((c) => c.name));
-for (const col of ["days", "time_from", "time_to"]) {
-  if (!habitColumns.has(col)) db.exec(`ALTER TABLE habits ADD COLUMN ${col} TEXT`);
-}
-if (!taskColumns.has("tags")) db.exec("ALTER TABLE tasks ADD COLUMN tags TEXT");
-if (!habitColumns.has("tags")) db.exec("ALTER TABLE habits ADD COLUMN tags TEXT");
-const blockColumns = new Set((db.prepare("PRAGMA table_info(blocks)").all() as { name: string }[]).map((c) => c.name));
-if (!blockColumns.has("credit_min")) db.exec("ALTER TABLE blocks ADD COLUMN credit_min INTEGER");
-db.exec("CREATE UNIQUE INDEX IF NOT EXISTS tasks_by_habit_period ON tasks(habit_id, period_start) WHERE habit_id IS NOT NULL");
-
-const kvGet = db.prepare("SELECT value FROM kv WHERE key = ?");
-const kvSet = db.prepare(
-  "INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+const taskColumns = new Set(
+  (db.prepare('PRAGMA table_info(tasks)').all() as { name: string }[]).map(
+    (c) => c.name
+  )
 );
-const kvDel = db.prepare("DELETE FROM kv WHERE key = ?");
+for (const col of [
+  'habit_id',
+  'period_start',
+  'period_end',
+  'max_chunk_min',
+  'max_per_day_min',
+]) {
+  if (!taskColumns.has(col))
+    db.exec(`ALTER TABLE tasks ADD COLUMN ${col} INTEGER`);
+}
+if (!taskColumns.has('due_date'))
+  db.exec('ALTER TABLE tasks ADD COLUMN due_date TEXT');
+if (!taskColumns.has('start_date'))
+  db.exec('ALTER TABLE tasks ADD COLUMN start_date TEXT');
+const habitColumns = new Set(
+  (db.prepare('PRAGMA table_info(habits)').all() as { name: string }[]).map(
+    (c) => c.name
+  )
+);
+for (const col of ['days', 'time_from', 'time_to']) {
+  if (!habitColumns.has(col))
+    db.exec(`ALTER TABLE habits ADD COLUMN ${col} TEXT`);
+}
+if (!taskColumns.has('tags')) db.exec('ALTER TABLE tasks ADD COLUMN tags TEXT');
+if (!habitColumns.has('tags'))
+  db.exec('ALTER TABLE habits ADD COLUMN tags TEXT');
+const blockColumns = new Set(
+  (db.prepare('PRAGMA table_info(blocks)').all() as { name: string }[]).map(
+    (c) => c.name
+  )
+);
+if (!blockColumns.has('credit_min'))
+  db.exec('ALTER TABLE blocks ADD COLUMN credit_min INTEGER');
+db.exec(
+  'CREATE UNIQUE INDEX IF NOT EXISTS tasks_by_habit_period ON tasks(habit_id, period_start) WHERE habit_id IS NOT NULL'
+);
+
+const kvGet = db.prepare('SELECT value FROM kv WHERE key = ?');
+const kvSet = db.prepare(
+  'INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+);
+const kvDel = db.prepare('DELETE FROM kv WHERE key = ?');
 
 export function getKv<T>(key: string, fallback: T): T {
   const row = kvGet.get(key) as { value: string } | undefined;
@@ -240,18 +275,25 @@ export function getKv<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-export const setKv = (key: string, value: unknown) => void kvSet.run(key, JSON.stringify(value));
+export const setKv = (key: string, value: unknown) =>
+  void kvSet.run(key, JSON.stringify(value));
 export const delKv = (key: string) => void kvDel.run(key);
 
-export const getSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...getKv<Partial<Settings>>("settings", {}) });
-export const saveSettings = (s: Settings) => setKv("settings", s);
-export const getHours = (): Hours => upgradeHours(getKv<Hours>("hours", DEFAULT_HOURS));
-export const saveHours = (h: Hours) => setKv("hours", h);
+export const getSettings = (): Settings => ({
+  ...DEFAULT_SETTINGS,
+  ...getKv<Partial<Settings>>('settings', {}),
+});
+export const saveSettings = (s: Settings) => setKv('settings', s);
+export const getHours = (): Hours =>
+  upgradeHours(getKv<Hours>('hours', DEFAULT_HOURS));
+export const saveHours = (h: Hours) => setKv('hours', h);
 
 /** Forget a block's calendar event; the sync step deletes it from Google later. */
-const queueDelete = db.prepare("INSERT OR IGNORE INTO pending_deletes (event_id) VALUES (?)");
-const deleteBlockStmt = db.prepare("DELETE FROM blocks WHERE id = ?");
-export function removeBlock(b: Pick<BlockRow, "id" | "event_id">) {
+const queueDelete = db.prepare(
+  'INSERT OR IGNORE INTO pending_deletes (event_id) VALUES (?)'
+);
+const deleteBlockStmt = db.prepare('DELETE FROM blocks WHERE id = ?');
+export function removeBlock(b: Pick<BlockRow, 'id' | 'event_id'>) {
   if (b.event_id) queueDelete.run(b.event_id);
   deleteBlockStmt.run(b.id);
 }

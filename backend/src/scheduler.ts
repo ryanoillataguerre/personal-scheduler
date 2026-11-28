@@ -92,8 +92,11 @@ const floorTo = (t: number, step: number) => Math.floor(t / step) * step;
 
 /** Normalize a block name so "Focus" and " focus" are the same block. */
 export const normName = (s: string | null | undefined): string | null => {
-  const v = String(s ?? "").replace(/,/g, " ").trim().toLowerCase();
-  return v === "" ? null : v;
+  const v = String(s ?? '')
+    .replace(/,/g, ' ')
+    .trim()
+    .toLowerCase();
+  return v === '' ? null : v;
 };
 
 /**
@@ -101,8 +104,14 @@ export const normName = (s: string | null | undefined): string | null => {
  * comma-separated form the database stores; returns sorted, unique names.
  */
 export const normBlocks = (v: unknown): string[] => {
-  const list = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
-  return [...new Set(list.map((x) => normName(String(x))).filter((x): x is string => x !== null))].sort();
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
+  return [
+    ...new Set(
+      list
+        .map((x) => normName(String(x)))
+        .filter((x): x is string => x !== null)
+    ),
+  ].sort();
 };
 
 /** Remove every `cut` interval from `base`. */
@@ -128,7 +137,10 @@ export function subtract(base: Interval, cuts: Interval[]): Interval[] {
  * task that lists none fits any window except a strict one, which is reserved
  * for tasks that name it.
  */
-export function fits(task: SchedTask, w: { name: string | null; strict?: boolean }): boolean {
+export function fits(
+  task: SchedTask,
+  w: { name: string | null; strict?: boolean }
+): boolean {
   const allowed = normBlocks(task.blocks);
   const name = normName(w.name);
   if (allowed.length === 0) return !(w.strict && name !== null);
@@ -140,7 +152,11 @@ export function fits(task: SchedTask, w: { name: string | null; strict?: boolean
  * skip the slot. Guarantees no piece is shorter than the minimum chunk, and
  * that the piece left for later is not shorter than it either.
  */
-export function chunkFor(remaining: number, minChunk: number, slotMin: number): number {
+export function chunkFor(
+  remaining: number,
+  minChunk: number,
+  slotMin: number
+): number {
   if (slotMin <= 0 || remaining <= 0) return 0;
   if (remaining <= slotMin) return remaining; // the whole rest fits
   const floor = Math.min(minChunk, remaining);
@@ -172,7 +188,14 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       for (const p of subtract(clipped, input.busy)) {
         const start = ceilTo(p.start, gran);
         const end = floorTo(p.end, gran);
-        if (end > start) slots.push({ start, end, name: w.name, strict: w.strict, day: w.day });
+        if (end > start)
+          slots.push({
+            start,
+            end,
+            name: w.name,
+            strict: w.strict,
+            day: w.day,
+          });
       }
     }
     return slots.sort((a, b) => a.start - b.start);
@@ -201,11 +224,16 @@ export function schedule(input: ScheduleInput): ScheduleResult {
 
     for (const task of order) {
       let remaining = Math.ceil(task.remainingMin / granMin) * granMin;
-      const minChunk = Math.max(granMin, Math.ceil(task.minChunkMin / granMin) * granMin);
+      const minChunk = Math.max(
+        granMin,
+        Math.ceil(task.minChunkMin / granMin) * granMin
+      );
 
       const notBefore = task.notBefore ? ceilTo(task.notBefore, gran) : 0;
       const notAfter = task.notAfter ? floorTo(task.notAfter, gran) : Infinity;
-      const maxChunk = task.maxChunkMin ? Math.max(minChunk, task.maxChunkMin) : Infinity;
+      const maxChunk = task.maxChunkMin
+        ? Math.max(minChunk, task.maxChunkMin)
+        : Infinity;
       const perDay = task.maxPerDayMin ?? Infinity;
       const used: Record<string, number> = { ...(task.usedByDay ?? {}) };
       const onlyDays = task.onlyDays ? new Set(task.onlyDays) : null;
@@ -213,19 +241,28 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       // A task with its own hours is placed inside them directly. It does not
       // need working hours there, but it does avoid calendar events and
       // anything already placed, and it takes its time out of the free slots.
-      const own = task.ownWindows ? [...task.ownWindows].sort((a, b) => a.start - b.start) : null;
+      const own = task.ownWindows
+        ? [...task.ownWindows].sort((a, b) => a.start - b.start)
+        : null;
       for (const w of own ?? []) {
         if (remaining <= 0) break;
         const lo = Math.max(w.start, from, notBefore);
         const hi = Math.min(w.end, notAfter);
         if (hi <= lo) continue;
-        const day = w.day ?? "";
-        for (const piece of subtract({ start: lo, end: hi }, [...input.busy, ...taken])) {
+        const day = w.day ?? '';
+        for (const piece of subtract({ start: lo, end: hi }, [
+          ...input.busy,
+          ...taken,
+        ])) {
           const start = ceilTo(piece.start, gran);
           const limit = floorTo(piece.end, gran);
           const dayLeft = perDay - (used[day] ?? 0);
           if (remaining <= 0 || limit <= start || dayLeft <= 0) continue;
-          const chunk = chunkFor(remaining, minChunk, Math.min((limit - start) / MIN, dayLeft, maxChunk));
+          const chunk = chunkFor(
+            remaining,
+            minChunk,
+            Math.min((limit - start) / MIN, dayLeft, maxChunk)
+          );
           if (chunk <= 0) continue;
           const end = start + chunk * MIN;
           blocks.push({ taskId: task.id, start, end });
@@ -240,11 +277,11 @@ export function schedule(input: ScheduleInput): ScheduleResult {
         const slot = slots[i];
         if (slot.start >= notAfter) break; // slots are in time order
         if (!fits(task, slot)) continue;
-        if (onlyDays && !onlyDays.has(slot.day ?? "")) continue;
+        if (onlyDays && !onlyDays.has(slot.day ?? '')) continue;
         const start = Math.max(slot.start, notBefore);
         const limit = Math.min(slot.end, notAfter);
         if (start >= limit) continue;
-        const day = slot.day ?? "";
+        const day = slot.day ?? '';
         const dayLeft = perDay - (used[day] ?? 0);
         if (dayLeft <= 0) continue;
         const room = Math.min((limit - start) / MIN, dayLeft, maxChunk);
@@ -256,7 +293,13 @@ export function schedule(input: ScheduleInput): ScheduleResult {
         used[day] = (used[day] ?? 0) + chunk;
         taken.push({ start, end: end + buffer });
         // Keep whatever is left of the slot on either side of the new block.
-        const after = { start: Math.min(slot.end, end + buffer), end: slot.end, name: slot.name, strict: slot.strict, day: slot.day };
+        const after = {
+          start: Math.min(slot.end, end + buffer),
+          end: slot.end,
+          name: slot.name,
+          strict: slot.strict,
+          day: slot.day,
+        };
         if (start > slot.start) {
           slot.end = start;
           slots.splice(i + 1, 0, after);
@@ -265,7 +308,8 @@ export function schedule(input: ScheduleInput): ScheduleResult {
           slot.start = after.start;
         }
       }
-      if (remaining > 0) unscheduled.push({ taskId: task.id, minutes: remaining });
+      if (remaining > 0)
+        unscheduled.push({ taskId: task.id, minutes: remaining });
     }
     return { blocks, unscheduled };
   };
@@ -276,13 +320,22 @@ export function schedule(input: ScheduleInput): ScheduleResult {
     (a.notAfter ?? a.dueBy ?? Infinity) - (b.notAfter ?? b.dueBy ?? Infinity) ||
     a.createdAt - b.createdAt ||
     a.id - b.id;
-  const byDueTime = (a: SchedTask, b: SchedTask) => a.dueBy! - b.dueBy! || byPriority(a, b);
+  const byDueTime = (a: SchedTask, b: SchedTask) =>
+    a.dueBy! - b.dueBy! || byPriority(a, b);
 
   /** Would this plan leave the task unfinished at `by`? */
-  const misses = (plan: ReturnType<typeof place>, task: SchedTask, by: number) => {
+  const misses = (
+    plan: ReturnType<typeof place>,
+    task: SchedTask,
+    by: number
+  ) => {
     // Work left over only counts when the deadline falls inside the planned period.
-    if (plan.unscheduled.some((u) => u.taskId === task.id)) return by <= horizonEnd;
-    const finish = plan.blocks.reduce((end, b) => (b.taskId === task.id ? Math.max(end, b.end) : end), 0);
+    if (plan.unscheduled.some((u) => u.taskId === task.id))
+      return by <= horizonEnd;
+    const finish = plan.blocks.reduce(
+      (end, b) => (b.taskId === task.id ? Math.max(end, b.end) : end),
+      0
+    );
     return finish > by;
   };
 
@@ -297,12 +350,24 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       ...tasks.filter((t) => urgent.has(t.id)).sort(byDueTime),
       ...tasks.filter((t) => !urgent.has(t.id)).sort(byPriority),
     ]);
-    const caught = tasks.filter((t) => t.dueBy != null && !urgent.has(t.id) && misses(plan, t, t.dueBy - cushion));
+    const caught = tasks.filter(
+      (t) =>
+        t.dueBy != null &&
+        !urgent.has(t.id) &&
+        misses(plan, t, t.dueBy - cushion)
+    );
     if (!caught.length) break;
     for (const t of caught) urgent.add(t.id);
   }
 
-  const late = tasks.filter((t) => t.dueBy != null && misses(plan, t, t.dueBy)).map((t) => t.id);
+  const late = tasks
+    .filter((t) => t.dueBy != null && misses(plan, t, t.dueBy))
+    .map((t) => t.id);
   plan.blocks.sort((a, b) => a.start - b.start);
-  return { blocks: plan.blocks, unscheduled: plan.unscheduled, urgent: [...urgent], late };
+  return {
+    blocks: plan.blocks,
+    unscheduled: plan.unscheduled,
+    urgent: [...urgent],
+    late,
+  };
 }
