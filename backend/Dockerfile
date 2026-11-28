@@ -21,7 +21,8 @@ RUN npm prune --omit=dev
 # Runtime
 FROM base AS runtime
 ENV NODE_ENV=production ENVIRONMENT=production PORT=8080 BACKUP_DIR=/backups \
-    NODE_OPTIONS=--disable-warning=ExperimentalWarning
+    NODE_OPTIONS=--disable-warning=ExperimentalWarning \
+    NPM_CONFIG_UPDATE_NOTIFIER=false
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/node_modules ./node_modules
@@ -34,4 +35,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s -
 # Apply any new migrations, then start. This is `npm run start` with one
 # difference: `exec` makes Node the container's main process, so it receives
 # Docker's stop signal itself and shuts down cleanly.
-CMD ["sh", "-c", "npx prisma migrate deploy && exec node --enable-source-maps dist/src/services/api-service.js"]
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node --enable-source-maps dist/src/services/api-service.js"]

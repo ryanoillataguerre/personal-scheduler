@@ -1,5 +1,8 @@
 node_modules
 dist
-data
-backups
 .env
+# Where docker-compose.yml keeps the database and its dumps by default
+pgdata
+backups
+# The SQLite version's database. Left alone until the import is settled.
+data
