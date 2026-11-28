@@ -318,10 +318,34 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   res.status(status).json({ error: err.message });
 });
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
   console.log(`Dayloop is running on http://${HOST}:${PORT}`);
   replan().catch((e) => console.error("Initial plan failed:", e));
 });
+
+// Docker stops a container with SIGTERM and kills it 10 seconds later. Node
+// ignores SIGTERM when it is the container's main process, so without this
+// every stop and redeploy waits out the 10 seconds and ends in a kill. Finish
+// requests in flight, close the database cleanly, then exit.
+let stopping = false;
+const shutdown = (signal: string) => {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, shutting down`);
+  const finish = () => {
+    try {
+      db.close();
+    } catch (e) {
+      console.error("Closing the database failed:", e);
+    }
+    process.exit(0);
+  };
+  server.close(finish);
+  // A request that is still running after 5 seconds does not hold up the exit.
+  setTimeout(finish, 5000).unref();
+};
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 // Keep a daily copy of the database. Checked on startup and every hour, so a
 // machine that was off at the usual time catches up when it comes back.

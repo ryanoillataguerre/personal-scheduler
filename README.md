@@ -85,11 +85,12 @@ In the app, a block under way offers **Done** and **Not now**. Not now holds the
 Needs Docker with the Compose plugin.
 
 ```sh
-cp .env.example .env
 docker compose up -d --build
 ```
 
 Open http://localhost:8787 on the machine.
+
+Settings such as the time zone and the Google sign-in go in a `.env` file next to `docker-compose.yml`. Copy `.env.example` to `.env` to start one; without it the defaults in `docker-compose.yml` apply. To run it under Coolify instead, see [Deploy with Coolify](#deploy-with-coolify).
 
 ## Updating
 
@@ -104,6 +105,8 @@ If `make` is not installed: `sudo apt install make`.
 ## Where your data lives
 
 Everything is in one SQLite file, `./data/dayloop.db`, next to `docker-compose.yml`: tasks, hours, settings and the Google sign-in. `./data` is an ordinary folder on the machine that the container is given access to. It is not a Docker-managed volume, so `docker compose down`, `down -v`, rebuilding the image and `docker system prune` do not touch it. Deleting the folder itself, or the disk failing, is what would lose it.
+
+To keep the two folders somewhere else, set `HOST_DATA_DIR` and `HOST_BACKUP_DIR` in `.env` to absolute paths, for example `/srv/dayloop/data` and `/srv/dayloop/backups`. Stop Dayloop and move the existing folders there first; Dayloop starts with an empty database if the folder it is given is empty.
 
 ### Backups
 
@@ -140,6 +143,42 @@ sudo tailscale serve --bg 8787
 
 Set `BASE_URL` in `.env` to that address, then `docker compose up -d` again.
 
+## Deploy with Coolify
+
+The same `docker-compose.yml` runs under [Coolify](https://coolify.io), which then builds the image, shows logs and health, and restarts or redeploys Dayloop from its dashboard.
+
+1. In Coolify, add a new resource to a project from a **Public Repository**, paste this repository's URL and pick the branch.
+2. Choose **Docker Compose** as the build pack (newer versions call it Build strategy: Compose). Leave Base Directory as `/` and the Compose location as `/docker-compose.yml`.
+3. Leave **Domains** empty. Dayloop has no login, and a domain would route it through Coolify's proxy, which listens on every network interface. The Compose file already publishes port 8787 to the machine itself, which is all Tailscale Serve needs.
+4. Under **Environment Variables**, Coolify lists the names from `docker-compose.yml` with their defaults. Set:
+
+   | Name | Value |
+   | --- | --- |
+   | `HOST_DATA_DIR` | `/srv/dayloop/data` |
+   | `HOST_BACKUP_DIR` | `/srv/dayloop/backups` |
+   | `BASE_URL` | Your Tailscale address, as in the section above |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From Google Cloud Console, or leave empty |
+
+   The two folders are created on first deploy. Giving them absolute paths keeps the database out of Coolify's own working folder, so deleting the resource in Coolify does not take your data with it. Reading these two names needs Coolify 4.7.7 or newer; older versions ignore them and use the `./data` default inside Coolify's folder for the resource.
+5. Deploy. The resource shows as healthy a few seconds after the container starts.
+
+Coolify cannot be told about new commits by GitHub while the machine is reachable only over Tailscale, so pushing does not deploy by itself. Press **Redeploy** in Coolify after a push.
+
+### Moving an existing install into Coolify
+
+Only one copy of Dayloop may use a database, and only one can hold port 8787. Stop the old one and move its folders before the first Coolify deploy:
+
+```sh
+cd /path/to/personal-scheduler      # the folder you ran docker compose in
+docker compose down
+sudo mkdir -p /srv/dayloop
+sudo mv data backups /srv/dayloop/
+```
+
+Then copy the values from the old `.env` into Coolify's Environment Variables and deploy. Tasks, hours, settings and the Google sign-in are all in the database, so they carry over. `tailscale serve` keeps working unchanged because the port is the same.
+
+To go back, stop the resource in Coolify, add the two `HOST_` lines to the old `.env`, and run `docker compose up -d` in the old folder.
+
 ## Connect Google Calendar
 
 One-time setup in [Google Cloud Console](https://console.cloud.google.com/):
@@ -162,6 +201,8 @@ sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.ta
 ```
 
 Make Linux the default boot entry, and in the BIOS set the machine to power on after a power cut. `restart: unless-stopped` in the Compose file brings Dayloop back after reboots.
+
+Stopping the container is safe at any time: on Docker's stop signal Dayloop finishes requests in flight and closes the database before it exits.
 
 ## Settings
 
@@ -196,4 +237,6 @@ npm test        # scheduler and planning-loop tests
 
 ## Tested and not tested
 
-The scheduler, the missed-block loop, habits, deadlines, the HTTP API and the phone app were tested, the app in a phone-sized Chrome. The Google Calendar code was written against the API documentation but has not been run against a live Google account, and the Docker image has not been built (its build steps were replayed by hand on Node 22). Expect to debug those two on first run.
+The scheduler, the missed-block loop, habits, deadlines, the HTTP API and the phone app were tested, the app in a phone-sized Chrome. The Docker image was built and run with Docker Compose: health check, clean stop, data surviving `down` and `up`, and moving the folders with `HOST_DATA_DIR`. That build used a local stand-in for the `node:22-slim` base image (same Node 22, not the official image), so the first build on your machine is the first against the real base.
+
+Not tested: the Google Calendar code was written against the API documentation but has not been run against a live Google account, and the Compose file has not been deployed through Coolify itself; the Coolify steps follow its documentation. Expect to debug those two on first run.
