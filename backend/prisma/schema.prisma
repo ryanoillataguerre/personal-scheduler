@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskStatus {
+  Open
+  Done
+  // A habit occurrence whose day or week ended before it was finished.
+  Lapsed
+}
+
+enum BlockStatus {
+  Planned
+  Done
+}
+
+enum HabitKind {
+  // Every day.
+  Daily
+  // Some days each week.
+  Days
+  // A weekly total.
+  Hours
+}
+
+// Every other table hangs off a user: no row is global.
+model User {
+  id          String    @id @default(uuid())
+  email       String?   @unique
+  displayName String?   @map("display_name")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime? @updatedAt @map("updated_at")
+
+  settings            UserSettings?
+  googleAccount       GoogleAccount?
+  tasks               Task[]
+  habits              Habit[]
+  plannedBlocks       Block[]
+  pendingEventDeletes PendingEventDelete[]
+
+  @@map("users")
+}
+
+model UserSettings {
+  userId               String   @id @map("user_id")
+  // IANA time zone the user's hours are written in.
+  zone                 String   @default("America/Los_Angeles")
+  // Minutes after a block ends before an unmarked block counts as missed.
+  graceMin             Int      @default(15) @map("grace_min")
+  // How many days ahead to plan.
+  horizonDays          Int      @default(14) @map("horizon_days")
+  // Gap to leave between blocks.
+  bufferMin            Int      @default(0) @map("buffer_min")
+  // Phone alert this many minutes before each block. Null means no alert.
+  reminderMin          Int?     @default(0) @map("reminder_min")
+  // Google calendars whose events block time.
+  busyCalendars        String[] @default(["primary"]) @map("busy_calendars")
+  // Aim to finish tasks with a deadline this many hours before they are due.
+  deadlineCushionHours Int      @default(24) @map("deadline_cushion_hours")
+  // { weekly, overrides }, validated by hours/hours.ts.
+  hours                Json
+  // The last PlanInfo: unscheduled, urgent, late, lastMissed.
+  plan                 Json?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model GoogleAccount {
+  userId     String  @id @map("user_id")
+  // OAuth tokens, including the refresh token.
+  tokens     Json
+  // The calendar Dayloop created for its blocks.
+  calendarId String? @map("calendar_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("google_accounts")
+}
+
+model Task {
+  id            String     @id @default(uuid())
+  userId        String     @map("user_id")
+  title         String
+  // 1 is most important, 4 is least.
+  priority      Int        @default(2)
+  durationMin   Int        @map("duration_min")
+  doneMin       Int        @default(0) @map("done_min")
+  // Smallest piece the task may be split into.
+  minChunkMin   Int        @map("min_chunk_min")
+  maxChunkMin   Int?       @map("max_chunk_min")
+  maxPerDayMin  Int?       @map("max_per_day_min")
+  // Named blocks of hours the task may go in. Empty means any.
+  allowedBlocks String[]   @default([]) @map("allowed_blocks")
+  tags          String[]   @default([])
+  notes         String     @default("")
+  status        TaskStatus @default(Open)
+  missedCount   Int        @default(0) @map("missed_count")
+  // "YYYY-MM-DD", a local calendar date: due by the end of that day.
+  dueDate       String?    @map("due_date")
+  // "YYYY-MM-DD": the first day the task may be planned on.
+  startDate     String?    @map("start_date")
+  // Set when a block is skipped: do not plan the task before then.
+  notBefore     DateTime?  @map("not_before")
+  // Set on occurrences of a habit: which habit, and the day or week they belong to.
+  habitId       String?    @map("habit_id")
+  periodStart   DateTime?  @map("period_start")
+  periodEnd     DateTime?  @map("period_end")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  completedAt   DateTime?  @map("completed_at")
+
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Habits are soft-deleted (Habit.deletedAt), so finished occurrences keep
+  // pointing at their habit and stay off the Tasks tab.
+  habit         Habit?  @relation(fields: [habitId], references: [id])
+  plannedBlocks Block[]
+
+  @@unique([habitId, periodStart])
+  @@index([userId, status])
+  @@map("tasks")
+}
+
+// A stretch of calendar time planned for a task. Not to be confused with the
+// named blocks of hours in Task.allowedBlocks.
+model Block {
+  id        String      @id @default(uuid())
+  userId    String      @map("user_id")
+  taskId    String      @map("task_id")
+  start     DateTime
+  end       DateTime
+  status    BlockStatus @default(Planned)
+  // The Google Calendar event for this block, once it has one.
+  eventId   String?     @map("event_id")
+  // False when the event needs creating or updating.
+  synced    Boolean     @default(false)
+  // Minutes credited to the task when the block was marked done.
+  creditMin Int?        @map("credit_min")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, start])
+  @@index([taskId])
+  @@map("blocks")
+}
+
+model Habit {
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  title         String
+  kind          HabitKind
+  priority      Int       @default(2)
+  // Length of one sitting, for Daily and Days.
+  sessionMin    Int       @default(30) @map("session_min")
+  // How many days each week, for Days.
+  daysPerWeek   Int       @default(3) @map("days_per_week")
+  // Weekly total, for Hours.
+  weeklyMin     Int       @default(300) @map("weekly_min")
+  // Smallest piece, for Hours.
+  minChunkMin   Int       @default(30) @map("min_chunk_min")
+  // Most in one day, for Hours. Null means no limit.
+  maxPerDayMin  Int?      @map("max_per_day_min")
+  allowedBlocks String[]  @default([]) @map("allowed_blocks")
+  tags          String[]  @default([])
+  // ISO weekdays it may be done on. Empty means any day.
+  days          Int[]     @default([])
+  // A set time of day, "HH:MM". Both null means no set time.
+  timeFrom      String?   @map("time_from")
+  timeTo        String?   @map("time_to")
+  // False while paused.
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  // Set when the habit is deleted. Its finished occurrences remain.
+  deletedAt     DateTime? @map("deleted_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+
+  @@index([userId])
+  @@map("habits")
+}
+
+// Calendar events of blocks that were removed, waiting to be deleted from Google.
+model PendingEventDelete {
+  id      String @id @default(uuid())
+  userId  String @map("user_id")
+  eventId String @map("event_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@map("pending_event_deletes")
+}
