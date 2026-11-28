@@ -1,0 +1,154 @@
+// What the backend sends and accepts. These mirror the DTOs in the backend's
+// <domain>/types.ts files and state/types.ts.
+//
+// Instants are epoch milliseconds. Dates without a time ("YYYY-MM-DD") and
+// times of day ("HH:MM") are strings.
+
+/** One stretch of workable time on a day. Times are "HH:MM" in local time. */
+export interface HourRange {
+  start: string;
+  end: string;
+  /** What this block of hours is called (e.g. "focus"). */
+  name?: string | null;
+  /** Reserved for work that picks its name. Only meaningful on a named block. */
+  strict?: boolean;
+}
+
+export interface Hours {
+  /** Default week. Keys are ISO weekdays: "1" Monday through "7" Sunday. */
+  weekly: Record<string, HourRange[]>;
+  /** Specific dates ("YYYY-MM-DD") that replace the default. [] is a day off. */
+  overrides: Record<string, HourRange[]>;
+}
+
+export interface Settings {
+  zone: string;
+  graceMin: number;
+  horizonDays: number;
+  bufferMin: number;
+  /** Null for no alert. */
+  reminderMin: number | null;
+  busyCalendars: string[];
+  deadlineCushionHours: number;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  /** 1 is most important, 4 is least. */
+  priority: number;
+  durationMin: number;
+  doneMin: number;
+  minChunkMin: number;
+  /** Named blocks of hours it may go in. Empty for any. */
+  blocks: string[];
+  tags: string[];
+  notes: string;
+  status: 'open' | 'done' | 'lapsed';
+  missedCount: number;
+  createdAt: number;
+  completedAt: number | null;
+  /** Set on occurrences of a habit. */
+  habitId: string | null;
+  dueDate: string | null;
+  startDate: string | null;
+}
+
+/** What a task's sheet sends. */
+export interface TaskInput {
+  title: string;
+  priority: number;
+  durationMin: number;
+  minChunkMin: number;
+  blocks: string[];
+  tags: string[];
+  notes: string;
+  dueDate: string | null;
+  startDate: string | null;
+}
+
+export type HabitKind = 'daily' | 'days' | 'hours';
+
+/** What a habit's sheet sends. */
+export interface HabitInput {
+  title: string;
+  kind: HabitKind;
+  priority: number;
+  sessionMin: number;
+  daysPerWeek: number;
+  weeklyMin: number;
+  minChunkMin: number;
+  maxPerDayMin: number | null;
+  blocks: string[];
+  tags: string[];
+  /** ISO weekdays it is kept to. Empty for any day. */
+  days: number[];
+  timeFrom: string | null;
+  timeTo: string | null;
+}
+
+export interface HabitProgress {
+  weekDoneMin: number;
+  weekTargetMin: number;
+  nextStart: number | null;
+  current: 'open' | 'done' | 'lapsed' | 'none';
+  noRoomMin: number;
+}
+
+export interface Habit extends HabitInput {
+  id: string;
+  /** False while paused. */
+  active: boolean;
+  progress: HabitProgress;
+}
+
+/** A planned stretch of calendar time. */
+export interface Block {
+  id: string;
+  taskId: string;
+  start: number;
+  end: number;
+  status: 'planned' | 'done';
+}
+
+export interface PlanInfo {
+  /** When the plan was last rebuilt. 0 for never. */
+  at: number;
+  unscheduled: { taskId: string; minutes: number }[];
+  urgent: string[];
+  late: string[];
+  lastMissed: { at: number; count: number } | null;
+}
+
+export interface CalendarInfo {
+  id: string;
+  name: string;
+  primary: boolean;
+}
+
+export interface BackupStatus {
+  last: { file: string; at: number; bytes: number } | null;
+  keep: number;
+  dir: string;
+}
+
+/** Everything the app draws from. GET /state returns it, and so does every change. */
+export interface State {
+  /** The server's clock. */
+  now: number;
+  tasks: Task[];
+  habits: Habit[];
+  blocks: Block[];
+  hours: Hours;
+  settings: Settings;
+  plan: PlanInfo;
+  google: {
+    configured: boolean;
+    connected: boolean;
+    error: string | null;
+    calendars: CalendarInfo[];
+    redirectUri: string;
+  };
+  /** Null unless you are the owner of the server. */
+  backup: BackupStatus | null;
+}
