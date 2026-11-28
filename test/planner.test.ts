@@ -145,3 +145,38 @@ test("a due date means the end of that day, and the plan says what is urgent or 
   assert.deepEqual(relaxed.urgent, []);
   dbm.saveSettings(s);
 });
+
+test("a start date holds a task back until that day begins", () => {
+  for (const t of dbm.db.prepare("SELECT id FROM tasks").all() as { id: number }[]) planner.deleteTask(t.id);
+  assert.equal(hm(planner.startTime("2026-12-15", ZONE)), "Tue 00:00");
+
+  // Monday has open hours, but the important task may not start before Tuesday.
+  const held = addTask("Held", 60, 60, 1);
+  const filler = addTask("Filler", 60, 60, 3);
+  dbm.db.prepare("UPDATE tasks SET start_date = '2026-12-15' WHERE id = ?").run(held);
+  planner.planNow(at("2026-12-14T08:00"), []);
+  assert.deepEqual(blocks(), [`${filler}:Mon 09:00-10:00:planned`, `${held}:Tue 09:00-10:00:planned`]);
+
+  // Clearing the start date lets it take Monday morning, ahead of the filler.
+  dbm.db.prepare("UPDATE tasks SET start_date = NULL WHERE id = ?").run(held);
+  planner.planNow(at("2026-12-14T08:05"), []);
+  assert.deepEqual(blocks(), [`${held}:Mon 09:00-10:00:planned`, `${filler}:Mon 10:00-11:00:planned`]);
+
+  // Once the start date has passed it no longer matters.
+  dbm.db.prepare("UPDATE tasks SET start_date = '2026-12-01' WHERE id = ?").run(held);
+  planner.planNow(at("2026-12-14T08:10"), []);
+  assert.equal(blocks()[0], `${held}:Mon 09:00-10:00:planned`);
+});
+
+test("a start date and a deadline on the same day give the task that one day", () => {
+  for (const t of dbm.db.prepare("SELECT id FROM tasks").all() as { id: number }[]) planner.deleteTask(t.id);
+  const s = dbm.getSettings();
+  dbm.saveSettings({ ...s, deadlineCushionHours: 0 });
+  // Starts Tuesday, due by the end of Tuesday: it waits for Tuesday and is on time.
+  const id = addTask("Window", 60, 60, 3);
+  dbm.db.prepare("UPDATE tasks SET start_date = '2026-12-15', due_date = '2026-12-15' WHERE id = ?").run(id);
+  const info = planner.planNow(at("2026-12-14T08:00"), []);
+  assert.deepEqual(blocks(), [`${id}:Tue 09:00-10:00:planned`]);
+  assert.deepEqual(info.late, []);
+  dbm.saveSettings(s);
+});

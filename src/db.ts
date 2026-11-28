@@ -26,6 +26,8 @@ export interface TaskRow {
   not_before: number | null;
   /** Date the task is due ("YYYY-MM-DD"), meaning by the end of that day. Null for no deadline. */
   due_date: string | null;
+  /** First date the task may be planned on ("YYYY-MM-DD"). Null to plan it as soon as it fits. */
+  start_date: string | null;
   /** Set on rows generated from a habit: which habit, and the day or week they belong to. */
   habit_id: number | null;
   period_start: number | null;
@@ -212,6 +214,7 @@ for (const col of ["habit_id", "period_start", "period_end", "max_chunk_min", "m
   if (!taskColumns.has(col)) db.exec(`ALTER TABLE tasks ADD COLUMN ${col} INTEGER`);
 }
 if (!taskColumns.has("due_date")) db.exec("ALTER TABLE tasks ADD COLUMN due_date TEXT");
+if (!taskColumns.has("start_date")) db.exec("ALTER TABLE tasks ADD COLUMN start_date TEXT");
 const habitColumns = new Set((db.prepare("PRAGMA table_info(habits)").all() as { name: string }[]).map((c) => c.name));
 for (const col of ["days", "time_from", "time_to"]) {
   if (!habitColumns.has(col)) db.exec(`ALTER TABLE habits ADD COLUMN ${col} TEXT`);
