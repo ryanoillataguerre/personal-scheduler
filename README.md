@@ -9,6 +9,7 @@ Each task has:
 - a smallest piece, the shortest block it may be split into
 - optionally the named blocks of hours it may go in
 - optionally a deadline: a date it must be done by the end of
+- optionally a start date: the first day it may be planned on
 
 You set working hours per weekday, with one-off changes for single dates.
 
@@ -35,6 +36,12 @@ Tasks and habits can carry any number of tags, such as `job hunt` or `breakdown`
 The Tasks and Habits tabs get a row of tag buttons once any tag exists; tap one to see only the work with that tag. A new task or habit added while a tag is selected starts with that tag.
 
 Tags are for organizing and filtering only. They have no effect on what is planned or when. They are lower-cased, so `Job hunt` and `job hunt` are the same tag, and they appear in the description of the calendar event.
+
+## Start dates
+
+A task with a start date is not planned on any day before it. Until then it sits in the Tasks tab marked "Starts" with the date, and takes no room on the plan. Once the day arrives it is planned by priority like anything else. A start date further out than the planning period simply waits; it is not reported as having no room. The start date cannot be after the deadline.
+
+Every date field has a Clear button, and times are chosen from menus in 15-minute steps with a "No set time" choice where a time is optional, because phone browsers give no dependable way to empty their built-in date and time fields.
 
 ## Deadlines
 

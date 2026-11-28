@@ -30,6 +30,9 @@ export const getPlanInfo = (): PlanInfo => ({
   ...getKv<Partial<PlanInfo>>("plan", {}),
 });
 
+/** A start date means from the beginning of that day, in the user's time zone. */
+export const startTime = (date: string, zone: string): number => DateTime.fromISO(date, { zone }).startOf("day").toMillis();
+
 /** A due date means by the end of that day, in the user's time zone. */
 export const dueTime = (date: string, zone: string): number =>
   DateTime.fromISO(date, { zone }).plus({ days: 1 }).startOf("day").toMillis();
@@ -87,7 +90,7 @@ export function planNow(now: number, busy: Interval[]): PlanInfo {
         minChunkMin: t.min_chunk_min,
         blocks: normBlocks(t.blocks),
         createdAt: t.created_at,
-        notBefore: Math.max(t.not_before ?? 0, t.period_start ?? 0) || null,
+        notBefore: Math.max(t.not_before ?? 0, t.period_start ?? 0, t.start_date ? startTime(t.start_date, s.zone) : 0) || null,
         dueBy: t.due_date ? dueTime(t.due_date, s.zone) : null,
         notAfter: t.period_end,
         ...habitTimes(t, habits.get(t.habit_id ?? -1), now, horizonEnd, s.zone),

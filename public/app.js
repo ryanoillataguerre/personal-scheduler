@@ -82,7 +82,7 @@ const when = (ms) => `${dayName(ms)[0]} ${time(ms)}`;
 function dueInfo(t) {
   if (!t.dueDate) return null;
   const today = dayKey(S.now);
-  const date = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(t.dueDate + "T12:00:00Z"));
+  const date = shortDate(t.dueDate);
   const open = t.status === "open";
   if (open && t.dueDate < today) return { text: `Overdue, was due ${date}`, warn: true };
   const label = t.dueDate === today ? "Due today" : t.dueDate === dayKey(S.now + 86400000) ? "Due tomorrow" : `Due ${date}`;
@@ -113,6 +113,55 @@ function blockPicker(selected) {
     </div>
     <p class="hint">Pick the blocks of hours it may go in. With none picked it can go anywhere in your hours, except blocks set to take only work that picks them.</p>`;
 }
+
+// ---- Date and time fields ----------------------------------------------------
+// Phone browsers give no dependable way to empty a native date or time field
+// once it has a value. Times are therefore menus with a "none" choice, and
+// dates carry their own Clear button.
+
+const hhmm = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+/**
+ * Options for a time-of-day menu, every 15 minutes. `none` adds an empty
+ * first choice with that label; `end` makes it an end time, which cannot be
+ * the start of the day and can be midnight.
+ */
+function timeOptions(value, { none = null, end = false } = {}) {
+  const list = [];
+  for (let m = end ? 15 : 0; m < 1440; m += 15) list.push(hhmm(m));
+  if (end) list.push("23:59");
+  if (value && !list.includes(value)) list.push(value); // keep a time that is off the 15-minute grid
+  list.sort();
+  const label = (v) => (v === "23:59" ? "Midnight" : clockText(v));
+  return (none === null ? "" : `<option value="">${esc(none)}</option>`) +
+    list.map((v) => `<option value="${v}" ${v === value ? "selected" : ""}>${esc(label(v))}</option>`).join("");
+}
+
+/** A date field with a Clear button beside it. */
+const dateField = (id, name, value) =>
+  `<div class="datefield"><input id="${id}" name="${name}" type="date" value="${esc(value ?? "")}">
+    <button class="btn ghost" type="button" data-clear="${id}">Clear</button></div>`;
+
+/** Make every Clear button in a sheet empty its field. */
+function wireClear(form) {
+  form.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-clear]");
+    if (!btn) return;
+    for (const id of btn.dataset.clear.split(" ")) {
+      const field = $(`#${id}`, form);
+      field.value = "";
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+}
+
+const shortDate = (key) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(key + "T12:00:00Z"));
+/** Last date the plan reaches. */
+const horizonKey = () => dayKey(S.now + (S.settings.horizonDays - 1) * 86400000);
+/** True while a task is being held for a start date that has not come. */
+const waiting = (t) => t.status === "open" && Boolean(t.startDate) && t.startDate > dayKey(S.now);
 
 // ---- Tags ------------------------------------------------------------------
 
@@ -181,7 +230,9 @@ function notices() {
   if (S.google.error) out.push(`Google Calendar: ${esc(S.google.error)}`);
   else if (!S.google.connected) out.push(`Not connected to Google Calendar, so blocks only show here. <a href="#settings">Connect it in Settings.</a>`);
   // Habits that don't fit report it on their own tab, not here.
-  const un = S.plan.unscheduled.filter((u) => tasks[u.taskId] && !tasks[u.taskId].habitId);
+  const un = S.plan.unscheduled.filter(
+    (u) => tasks[u.taskId] && !tasks[u.taskId].habitId && !(waiting(tasks[u.taskId]) && tasks[u.taskId].startDate > horizonKey()),
+  );
   if (un.length) {
     const names = un.map((u) => `${esc(tasks[u.taskId].title)} (${dur(u.minutes)})`).join(", ");
     out.push(`No room in the next ${S.settings.horizonDays} days for: ${names}. Add hours, allow it in more blocks, or shorten its smallest piece.`);
@@ -278,7 +329,8 @@ function tasksView() {
       <span><span class="title">${esc(t.title)}</span>
         <span class="meta">${esc(meta)}</span>
         ${dueInfo(t) ? `<span class="meta ${dueInfo(t).warn ? "warn" : ""}">${esc(dueInfo(t).text)}</span>` : ""}
-        <span class="meta">${next[t.id] ? "Next: " + esc(when(next[t.id])) : "No room in your hours yet"}</span>
+        ${waiting(t) ? `<span class="meta">Starts ${esc(shortDate(t.startDate))}</span>` : ""}
+        <span class="meta">${next[t.id] ? "Next: " + esc(when(next[t.id])) : waiting(t) && t.startDate > horizonKey() ? "Planned once its start date is closer" : "No room in your hours yet"}</span>
         ${tagPills(t.tags)}
         ${t.doneMin ? `<span class="bar"><i style="width:${Math.min(100, (t.doneMin / t.durationMin) * 100)}%"></i></span>` : ""}</span>
     </button>`;
@@ -295,7 +347,7 @@ function tasksView() {
 
 function taskSheet(t) {
   const isNew = !t;
-  t = t || { title: "", priority: 2, durationMin: 60, minChunkMin: 30, blocks: [], tags: tagFilter ? [tagFilter] : [], notes: "", dueDate: null };
+  t = t || { title: "", priority: 2, durationMin: 60, minChunkMin: 30, blocks: [], tags: tagFilter ? [tagFilter] : [], notes: "", dueDate: null, startDate: null };
   sheet.innerHTML = `<form method="dialog">
     <h2>${isNew ? "New task" : "Edit task"}</h2>
     <label for="f-title">What needs doing</label>
@@ -311,8 +363,11 @@ function taskSheet(t) {
         <div class="unit"><input id="f-chunk" name="minChunkMin" type="number" inputmode="numeric" min="5" max="6000" step="5" value="${t.minChunkMin}" required><span>min</span></div></div>
     </div>
     <p class="hint">The task can be split across open time, but never into pieces shorter than the smallest piece. Set both the same to keep it in one sitting.</p>
+    <label for="f-start">Start date</label>
+    ${dateField("f-start", "startDate", t.startDate)}
+    <p class="hint">Optional. It isn't planned on any day before this one.</p>
     <label for="f-due">Deadline</label>
-    <input id="f-due" name="dueDate" type="date" value="${esc(t.dueDate ?? "")}">
+    ${dateField("f-due", "dueDate", t.dueDate)}
     <p class="hint">Optional. Done by the end of this day. If it's running out of time, it's planned ahead of everything else, whatever its priority.</p>
     ${blockPicker(t.blocks ?? [])}
     ${tagPicker(t.tags ?? [])}
@@ -328,6 +383,7 @@ function taskSheet(t) {
     </div>
   </form>`;
   const form = $("form", sheet);
+  wireClear(form);
   const takeTypedTag = wireTags(form);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -344,6 +400,7 @@ function taskSheet(t) {
       tags: f.getAll("tags"),
       notes: f.get("notes"),
       dueDate: f.get("dueDate") || null,
+      startDate: f.get("startDate") || null,
     };
     let ok;
     if (what === "delete") ok = confirm(`Delete "${t.title}"?`) && (await act("DELETE", `/api/tasks/${t.id}`, null, "Deleted"));
@@ -462,10 +519,11 @@ function habitSheet(h) {
     </div>
     <p class="hint">Leave all off for any day.</p>
     <div class="row">
-      <div><label for="h-from">Only between</label><input id="h-from" name="timeFrom" type="time" value="${esc(h.timeFrom ?? "")}"></div>
-      <div><label for="h-to">and</label><input id="h-to" name="timeTo" type="time" value="${esc(h.timeTo ?? "")}"></div>
+      <div><label for="h-from">Only between</label><select id="h-from" name="timeFrom">${timeOptions(h.timeFrom, { none: "No set time" })}</select></div>
+      <div><label for="h-to">and</label><select id="h-to" name="timeTo">${timeOptions(h.timeTo, { none: "No set time", end: true })}</select></div>
     </div>
-    <p class="hint">Optional. With both times set, it's planned inside that window on its days, even outside your hours, and block names don't apply to it.</p>
+    <button class="link" type="button" id="h-clear" data-clear="h-from h-to">Clear times</button>
+    <p class="hint">Optional. With times set, it's planned inside that window on its days, even outside your hours, and block names don't apply to it.</p>
     <div id="h-blocks">${blockPicker(h.blocks ?? [])}</div>
     ${tagPicker(h.tags ?? [])}
     <div class="foot">
@@ -480,8 +538,28 @@ function habitSheet(h) {
     const kind = new FormData(form).get("kind");
     for (const el of form.querySelectorAll("[data-for]")) el.hidden = !el.dataset.for.split(" ").includes(kind);
     // A set time replaces named blocks, so the block picker steps aside.
-    $("#h-blocks", form).hidden = Boolean($("#h-from", form).value && $("#h-to", form).value);
+    const timed = Boolean($("#h-from", form).value && $("#h-to", form).value);
+    $("#h-blocks", form).hidden = timed;
+    $("#h-clear", form).hidden = !timed;
   };
+  // The two times go together: choosing one fills in the other, clearing one clears both.
+  const from = $("#h-from", form);
+  const to = $("#h-to", form);
+  const setTo = (value) => {
+    if (![...to.options].some((o) => o.value === value)) to.add(new Option(clockText(value), value));
+    to.value = value;
+  };
+  from.addEventListener("change", () => {
+    if (!from.value) to.value = "";
+    else if (!to.value || to.value <= from.value) {
+      const sitting = Number(new FormData(form).get("kind") === "hours" ? $("#h-chunk", form).value : $("#h-session", form).value) || 60;
+      setTo(hhmm(Math.min(1439, toMinutes(from.value) + Math.max(15, Math.ceil(sitting / 15) * 15))));
+    }
+  });
+  to.addEventListener("change", () => {
+    if (!to.value) from.value = "";
+  });
+  wireClear(form);
   form.addEventListener("change", showKind);
   showKind();
   const takeTypedTag = wireTags(form);
@@ -527,8 +605,8 @@ const hoursDirty = () => hoursDraft && JSON.stringify(hoursDraft) !== JSON.strin
 function rangesHtml(scope, key, list) {
   if (!list.length) return `<p class="muted small" style="margin:.4rem 0 0">Off</p>`;
   return list.map((r, i) => `<div class="range" data-scope="${scope}" data-key="${key}" data-i="${i}">
-      <input type="time" data-f="start" value="${esc(r.start)}" aria-label="From">
-      <input type="time" data-f="end" value="${esc(r.end)}" aria-label="Until">
+      <select data-f="start" aria-label="From">${timeOptions(r.start)}</select>
+      <select data-f="end" aria-label="Until">${timeOptions(r.end, { end: true })}</select>
       <input type="text" data-f="name" value="${esc(r.name ?? "")}" placeholder="Name, e.g. focus (optional)" list="names-h" autocapitalize="none" autocomplete="off" aria-label="Block name">
       <button class="x" data-h="remove" aria-label="Remove these hours">×</button>
       ${r.name ? `<label class="check strict"><input type="checkbox" data-f="strict" ${r.strict ? "checked" : ""}>Only for work that picks ${esc(r.name)}</label>` : ""}
@@ -799,7 +877,11 @@ view.addEventListener("change", (e) => {
   else if (field === "name") {
     r.name = e.target.value.replace(/,/g, " ").trim().toLowerCase() || null;
     if (!r.name) r.strict = false; // a block with no name can't be picked, so it can't be reserved
-  } else r[field] = e.target.value;
+  } else {
+    r[field] = e.target.value;
+    // Keep the block the right way round: moving the start past the end pushes the end an hour on.
+    if (field === "start" && r.end <= r.start) r.end = hhmm(Math.min(1439, toMinutes(r.start) + 60));
+  }
   render(true);
 });
 view.addEventListener("submit", (e) => {
