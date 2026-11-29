@@ -1,0 +1,114 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  ReactNode,
+} from "react";
+import { api } from "@/lib/endpoints";
+import type { State } from "@/types/api";
+
+interface StateContextType {
+  /** The last state the server sent. Null until the first answer arrives. */
+  state: State | null;
+  /** Why the first load failed, if it did. */
+  loadError: string | null;
+  /** Ask the server for the current state. */
+  refresh: () => Promise<void>;
+  /**
+   * Make a change: run the request, keep the state the server sends back, and
+   * show `done` as a toast. A failure shows the server's message instead.
+   * Resolves to whether it worked.
+   */
+  act: (change: () => Promise<State>, done?: string) => Promise<boolean>;
+  /** Show a short message at the bottom of the screen. */
+  toast: (message: string) => void;
+  toastMessage: string | null;
+}
+
+const StateContext = createContext<StateContextType | undefined>(undefined);
+
+const REFRESH_MS = 60_000;
+const TOAST_MS = 3200;
+
+export function StateProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Counts the changes made. A background refresh that was already on its way
+  // when a change landed is out of date, and its answer is dropped.
+  const changes = useRef(0);
+
+  const toast = useCallback((message: string) => {
+    setToastMessage(message);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMessage(null), TOAST_MS);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const before = changes.current;
+    try {
+      const fresh = await api.state.get();
+      if (before !== changes.current) return;
+      setState(fresh);
+      setLoadError(null);
+    } catch (e) {
+      // After the first load, a failed refresh keeps showing what we have.
+      setLoadError((e as Error).message);
+    }
+  }, []);
+
+  const act = useCallback(
+    async (change: () => Promise<State>, done?: string) => {
+      try {
+        const fresh = await change();
+        changes.current++;
+        setState(fresh);
+        if (done) toast(done);
+        return true;
+      } catch (e) {
+        toast((e as Error).message);
+        return false;
+      }
+    },
+    [toast]
+  );
+
+  // Load on arrival, then every minute and whenever the tab comes back into view.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the state is fetched, then set
+    void refresh();
+    const timer = setInterval(() => void refresh(), REFRESH_MS);
+    const onVisible = () => {
+      if (!document.hidden) void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh]);
+
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  return (
+    <StateContext.Provider
+      value={{ state, loadError, refresh, act, toast, toastMessage }}
+    >
+      {children}
+    </StateContext.Provider>
+  );
+}
+
+export function useAppState(): StateContextType {
+  const context = useContext(StateContext);
+  if (!context) {
+    throw new Error("useAppState must be used inside a StateProvider");
+  }
+  return context;
+}

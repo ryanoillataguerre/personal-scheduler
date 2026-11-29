@@ -97,7 +97,18 @@ docker compose up -d --build
 
 Open http://localhost:8787 on the machine.
 
-Settings such as the time zone and the Google sign-in go in a `.env` file next to `docker-compose.yml`. Copy `.env.example` to `.env` to start one; without it the defaults in `docker-compose.yml` apply. To run it under Coolify instead, see [Deploy with Coolify](#deploy-with-coolify).
+This starts four containers:
+
+| Container | What it does |
+| --- | --- |
+| `web` | The app you open: a Next.js server. The only one with a port on the machine (`127.0.0.1:8787`). |
+| `api-service` | The backend: planning, habits, Google Calendar. Reachable only by `web`. |
+| `postgres` | The database. |
+| `backup` | Writes a dump of the database every day. |
+
+Settings such as the time zone and the Google sign-in go in a `.env` file next to `docker-compose.yml`. Copy `.env.example` to `.env` to start one; without it the defaults in `docker-compose.yml` apply. Set `OWNER_EMAIL` to your own address: it marks you as the owner of the server, which today only decides who sees the Backups section in Settings.
+
+To run it under Coolify instead, see [Deploy with Coolify](#deploy-with-coolify). If you ran the earlier SQLite version, see [Moving from the SQLite version](#moving-from-the-sqlite-version) first.
 
 ## Updating
 
@@ -105,36 +116,62 @@ Settings such as the time zone and the Google sign-in go in a `.env` file next t
 make update
 ```
 
-This pulls the latest `main` and rebuilds. The running app is only swapped for the new one once the build has finished, and if the pull or the build fails the old version keeps running. Run `make` on its own to list the other shortcuts (`up`, `down`, `restart`, `logs`, `status`, `test`).
+This pulls the latest `main` and rebuilds. Each running container is only swapped for its new one once its image has built, and if the pull or a build fails the old version keeps running. Database changes that come with an update are applied when `api-service` starts. Run `make` on its own to list the other shortcuts.
 
 If `make` is not installed: `sudo apt install make`.
 
 ## Where your data lives
 
-Everything is in one SQLite file, `./data/dayloop.db`, next to `docker-compose.yml`: tasks, hours, settings and the Google sign-in. `./data` is an ordinary folder on the machine that the container is given access to. It is not a Docker-managed volume, so `docker compose down`, `down -v`, rebuilding the image and `docker system prune` do not touch it. Deleting the folder itself, or the disk failing, is what would lose it.
+Everything is in the Postgres database: tasks, habits, hours, settings and the Google sign-in. Its files are in `./pgdata`, next to `docker-compose.yml`. That is an ordinary folder on the machine that the container is given access to, not a Docker-managed volume, so `docker compose down`, `down -v`, rebuilding the images and `docker system prune` do not touch it. Deleting the folder itself, or the disk failing, is what would lose it.
 
-To keep the two folders somewhere else, set `HOST_DATA_DIR` and `HOST_BACKUP_DIR` in `.env` to absolute paths, for example `/srv/dayloop/data` and `/srv/dayloop/backups`. Stop Dayloop and move the existing folders there first; Dayloop starts with an empty database if the folder it is given is empty.
+To keep the database and the backups somewhere else, set `HOST_PG_DIR` and `HOST_BACKUP_DIR` in `.env` to absolute paths, for example `/srv/dayloop/pgdata` and `/srv/dayloop/backups`. Stop Dayloop and move the existing folders there first; Dayloop starts with an empty database if the folder it is given is empty.
+
+The database has a password, `POSTGRES_PASSWORD`. Nothing outside the Docker network can reach the database, so the default is safe on a machine only you use, but set your own before the first start if you prefer. It is applied once, when the database is created. Changing it afterwards in `.env` does not change the database's password, and the backend will then fail to connect. Use letters and digits only.
 
 ### Backups
 
-Dayloop writes a full copy of the database to `./backups` every 24 hours and keeps the newest 14 (`BACKUP_KEEP` in `.env`). It checks on startup and every hour, so a machine that was off catches up when it comes back. Settings shows the last backup and has a **Back up now** button.
+The `backup` container writes a full dump of the database to `./backups` every 24 hours and keeps the newest 14 (`BACKUP_KEEP` in `.env`). It looks every hour, so a machine that was off catches up when it comes back. In Settings, the owner sees when the last backup ran and has a **Back up now** button. Other people do not see the section.
 
-Each copy is a complete, standalone SQLite file named `dayloop-YYYYMMDD-HHMMSS.db`. It includes your Google sign-in, so treat the folder as private. Both `data` and `backups` are in `.gitignore`.
+Each dump is a compressed SQL file named `dayloop-YYYYMMDD-HHMMSS.sql.gz`. It includes your Google sign-in, so the files are readable by root only. `pgdata` and `backups` are both in `.gitignore`.
 
-These copies protect against a deleted or damaged database. They are on the same disk, so they do not protect against the disk failing; for that, sync `./backups` somewhere else.
+These dumps protect against a deleted or damaged database. They are on the same disk, so they do not protect against the disk failing; for that, sync `./backups` somewhere else.
 
-To restore:
+To restore, stop the backend so nothing writes while the dump is loaded, load it, and start the backend again:
 
 ```sh
-docker compose down
-cp backups/dayloop-20261201-090000.db data/dayloop.db
-rm -f data/dayloop.db-wal data/dayloop.db-shm
-docker compose up -d
+docker compose stop api-service
+docker compose exec -T backup sh -c \
+  'gunzip -c /backups/dayloop-20261201-090000.sql.gz | psql -q -v ON_ERROR_STOP=1 --single-transaction'
+docker compose start api-service
 ```
 
-Without Docker, backups go to `data/backups` unless `BACKUP_DIR` is set.
+The dump replaces what is in the database. It is loaded as one step: if anything in it fails, the database is left as it was.
 
-Without Docker: `npm ci && npm run build && npm start` on Node 22.13 or newer.
+## Moving from the SQLite version
+
+Earlier versions kept everything in one SQLite file, `data/dayloop.db`. A one-time import carries it into Postgres: tasks, habits, planned and finished blocks, hours, settings and the Google sign-in. Blocks keep their calendar events, so nothing is duplicated in Google Calendar.
+
+1. In the old app, open Settings and press **Back up now**. Copy `data/dayloop.db` somewhere safe as well.
+2. Stop the old app, so it closes the database file cleanly: `docker compose down` in its folder, or **Stop** in Coolify.
+3. Start the new version: `make update`, or redeploy in Coolify with the settings in [Deploy with Coolify](#deploy-with-coolify). Postgres starts empty.
+4. Copy the old database into the backend's container and try the import without keeping anything:
+
+   ```sh
+   API=$(docker ps --filter name=api-service --format '{{.Names}}' | head -1)
+   docker cp data/. $API:/tmp/old       # the folder that holds dayloop.db
+   docker exec $API node dist/scripts/import-sqlite.js /tmp/old/dayloop.db --dry-run
+   ```
+
+   It prints how many rows it read and wrote for each table. A dry run does the whole import, checks it and undoes it.
+5. Run it for real, with the same command without `--dry-run`.
+6. Open the app. Check the counts the import printed against the Tasks and Habits tabs, and check that Settings still shows Google as connected. The plan is rebuilt within 5 minutes, or at once with **Replan now**.
+7. Leave the old `data/` folder where it is for a few weeks.
+
+The import reads a copy of the file and never writes to the original. It refuses to run if you already have data in the new version; `--force` replaces that data. If the counts written do not match the counts read, or a block would end up on a different task, it keeps nothing and says so.
+
+It expects the database as the last SQLite release left it. If it reports a missing column, start that release once so it upgrades the file, then import again.
+
+To go back: stop the new version and start the previous one again (the commit before this change). It uses `data/`, which the new version never writes to.
 
 ## Reach it from your phone
 
@@ -152,39 +189,28 @@ Set `BASE_URL` in `.env` to that address, then `docker compose up -d` again.
 
 ## Deploy with Coolify
 
-The same `docker-compose.yml` runs under [Coolify](https://coolify.io), which then builds the image, shows logs and health, and restarts or redeploys Dayloop from its dashboard.
+The same `docker-compose.yml` runs under [Coolify](https://coolify.io), which then builds the images, shows logs and health, and restarts or redeploys Dayloop from its dashboard.
 
 1. In Coolify, add a new resource to a project from a **Public Repository**, paste this repository's URL and pick the branch.
 2. Choose **Docker Compose** as the build pack (newer versions call it Build strategy: Compose). Leave Base Directory as `/` and the Compose location as `/docker-compose.yml`.
-3. Leave **Domains** empty. Dayloop has no login, and a domain would route it through Coolify's proxy, which listens on every network interface. The Compose file already publishes port 8787 to the machine itself, which is all Tailscale Serve needs.
+3. Leave **Domains** empty for every service. Dayloop has no login, and a domain would route it through Coolify's proxy, which listens on every network interface. The Compose file already publishes port 8787 to the machine itself, which is all Tailscale Serve needs.
 4. Under **Environment Variables**, Coolify lists the names from `docker-compose.yml` with their defaults. Set:
 
    | Name | Value |
    | --- | --- |
-   | `HOST_DATA_DIR` | `/srv/dayloop/data` |
+   | `HOST_PG_DIR` | `/srv/dayloop/pgdata` |
    | `HOST_BACKUP_DIR` | `/srv/dayloop/backups` |
    | `BASE_URL` | Your Tailscale address, as in the section above |
+   | `OWNER_EMAIL` | Your email address |
+   | `POSTGRES_PASSWORD` | Letters and digits of your choosing, before the first deploy |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From Google Cloud Console, or leave empty |
 
-   The two folders are created on first deploy. Giving them absolute paths keeps the database out of Coolify's own working folder, so deleting the resource in Coolify does not take your data with it. Reading these two names needs Coolify 4.7.7 or newer; older versions ignore them and use the `./data` default inside Coolify's folder for the resource.
-5. Deploy. The resource shows as healthy a few seconds after the container starts.
+   The two folders are created on first deploy. Giving them absolute paths keeps the database out of Coolify's own working folder, so deleting the resource in Coolify does not take your data with it. Reading these names needs Coolify 4.7.7 or newer.
+5. Deploy. The resource shows as healthy a few seconds after the containers start.
 
 Coolify cannot be told about new commits by GitHub while the machine is reachable only over Tailscale, so pushing does not deploy by itself. Press **Redeploy** in Coolify after a push.
 
-### Moving an existing install into Coolify
-
-Only one copy of Dayloop may use a database, and only one can hold port 8787. Stop the old one and move its folders before the first Coolify deploy:
-
-```sh
-cd /path/to/personal-scheduler      # the folder you ran docker compose in
-docker compose down
-sudo mkdir -p /srv/dayloop
-sudo mv data backups /srv/dayloop/
-```
-
-Then copy the values from the old `.env` into Coolify's Environment Variables and deploy. Tasks, hours, settings and the Google sign-in are all in the database, so they carry over. `tailscale serve` keeps working unchanged because the port is the same.
-
-To go back, stop the resource in Coolify, add the two `HOST_` lines to the old `.env`, and run `docker compose up -d` in the old folder.
+If this resource ran the SQLite version, `HOST_DATA_DIR` is no longer used. Keep the folder it pointed at until you have followed [Moving from the SQLite version](#moving-from-the-sqlite-version), where `data/` is that folder. Old `.db` backups in `HOST_BACKUP_DIR` are left alone; the new dumps are written beside them.
 
 ## Connect Google Calendar
 
@@ -209,7 +235,7 @@ sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.ta
 
 Make Linux the default boot entry, and in the BIOS set the machine to power on after a power cut. `restart: unless-stopped` in the Compose file brings Dayloop back after reboots.
 
-Stopping the container is safe at any time: on Docker's stop signal Dayloop finishes requests in flight and closes the database before it exits.
+Stopping the containers is safe at any time: on Docker's stop signal the backend finishes requests in flight and disconnects from the database before it exits, and a planning run that was cut short is undone as a whole.
 
 ## Settings
 
@@ -224,26 +250,57 @@ Stopping the container is safe at any time: on Docker's stop signal Dayloop fini
 
 ## Development
 
+The repository holds two apps, each with its own `package.json` and lockfile. They follow the layout and conventions of `breakdown-services`.
+
+| Path | Role |
+| --- | --- |
+| `backend/` | Express and Prisma on Node 22. ES modules, tests on Node's own test runner. |
+| `backend/prisma/` | The database schema and its migrations |
+| `backend/src/services/` | Entry point, Express app and the router that mounts each domain |
+| `backend/src/<domain>/` | One folder per domain: `router.ts` (thin), `service.ts` (a class), `types.ts`, `__tests__/` |
+| `backend/src/scheduler/` | The planning algorithm. Pure function, no I/O. |
+| `backend/src/plan/` | The loop: sweep missed blocks, plan, save, sync |
+| `backend/src/habits/` | Turns habits into per-day and per-week task rows; progress |
+| `backend/src/google/` | Sign-in, busy time, calendar events |
+| `backend/src/state/` | `GET /state`, the one answer the app draws everything from |
+| `backend/scripts/` | The one-time import from SQLite |
+| `web/` | Next.js 16 and React 19. The app, and the `/api/*` route that passes calls on to the backend. |
+| `web/src/app/` | One page per tab, the stylesheet, and the route handlers |
+| `web/src/components/` | The pieces of each tab, and the shared ones in `ui/` |
+| `web/src/lib/` | The API client, and the pure helpers (formatting, the week chart's layout, wording) |
+
 ```sh
-npm install
-npm run dev     # server with reload on http://localhost:8787
-npm test        # scheduler and planning-loop tests
+make run-api            # Postgres, and the backend with reload, on http://localhost:8080
+make run-web            # the web app with reload, on http://localhost:3000 (needs Node 22)
+make run-dev            # both
+make test               # unit tests, backend and web (needs Node 22 and `npm ci` in each)
+make test-integration   # backend tests against a throwaway Postgres (needs only Docker)
 ```
 
-| File | Role |
-| --- | --- |
-| `src/scheduler.ts` | The planning algorithm. Pure function, no I/O. |
-| `src/hours.ts` | Turns weekly hours and one-off days into time windows |
-| `src/planner.ts` | The loop: sweep missed blocks, plan, save, sync |
-| `src/habits.ts` | Turns habits into per-day and per-week task rows; progress |
-| `src/google.ts` | Sign-in, busy time, calendar events |
-| `src/server.ts` | HTTP API and static files |
-| `src/backup.ts` | Daily database copies and retention |
-| `src/tags.ts` | Tag normalization |
-| `public/` | The phone app, plain JavaScript |
+In each app, `npm run lint` and `npm run build` are the other two checks; CI runs all of them.
+
+Things worth knowing before changing the backend:
+
+- **Every row belongs to a user.** There is one user today, the owner, and no sign-in. Every service method takes the user id first and every query filters on it, including look-ups by id. `requireUser` in `backend/src/utils/express.ts` is the one place that decides whose data a request works on, and so the one place that changes when sign-in arrives. Each service has a test that a second user can neither see nor change the first one's data.
+- **A change replans.** Every route that changes something answers with the full state, the same body as `GET /state`. The `change` helper in `backend/src/state/change.ts` does this.
+- **One change at a time for each user.** The planning step is one database transaction, and changes and plans for the same user take turns (`backend/src/utils/lock.ts`). Tests pass the time in; nothing in a test reads the real clock.
+- **Schema changes** go through Prisma: edit `backend/prisma/schema.prisma`, then `npm run migrate -- --name what_changed` against the development database. Commit the migration it writes. It is applied on the next start.
+- **Tests** next to the code in `__tests__`. A file named `*.integration.test.ts` needs Postgres and runs under `make test-integration`; the rest are pure and run under `npm test`.
 
 ## Tested and not tested
 
-The scheduler, the missed-block loop, habits, deadlines, the HTTP API and the phone app were tested, the app in a phone-sized Chrome. The Docker image was built and run with Docker Compose: health check, clean stop, data surviving `down` and `up`, and moving the folders with `HOST_DATA_DIR`. That build used a local stand-in for the `node:22-slim` base image (same Node 22, not the official image), so the first build on your machine is the first against the real base.
+Tested, on the machine this was built on:
 
-Not tested: the Google Calendar code was written against the API documentation but has not been run against a live Google account, and the Compose file has not been deployed through Coolify itself; the Coolify steps follow its documentation. Expect to debug those two on first run.
+- Both apps lint and build. The backend's unit tests and its database tests pass, the latter in the same Docker Compose setup CI uses. The web app's unit tests pass.
+- The scheduling tests from the SQLite version were all carried over and pass against Postgres.
+- The old and the new app were given the same tasks, habits and hours through their APIs and planned at the same moment. They produced the same plan, and every tab rendered the same in WebKit at iPhone size and in desktop Chromium, pixel for pixel, apart from the time of the last backup.
+- The sheets, tag and block pickers, date and time fields, the Hours draft and the Settings form were driven in both browsers.
+- `docker compose up --build` from a clean checkout: health checks, clean stops, data surviving `down` and `up`, the daily dump, **Back up now**, and restoring a dump.
+- The import, against a fixture and as a dry run against a real database.
+
+Not tested:
+
+- A real iPhone. WebKit on Linux is the closest that could be run.
+- Google Calendar against a live account. The sign-in addresses were checked up to the redirect to Google, and the code that talks to Google is the SQLite version's, moved to keep its state for each user.
+- A deploy through Coolify itself. The Coolify steps follow its documentation and the previous setup.
+- GitHub Actions. The workflow runs the same commands that were run by hand.

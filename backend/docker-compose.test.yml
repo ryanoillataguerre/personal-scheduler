@@ -1,0 +1,33 @@
+# Integration tests against a throwaway Postgres. Run with:
+#   npm run test:integration
+# The database lives in memory and is gone when the containers stop.
+name: dayloop-test
+
+services:
+  postgres-test:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: dayloop_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d dayloop_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+  test-runner:
+    build:
+      context: .
+      target: test
+    environment:
+      DATABASE_URL: postgres://test:test@postgres-test:5432/dayloop_test
+      NODE_ENV: test
+      ENVIRONMENT: test
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    command: >
+      sh -c "npx prisma migrate deploy && npm run test:integration:local"

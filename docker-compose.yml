@@ -4,26 +4,102 @@
 # Each ${NAME:-default} can be set in a .env file next to this file, or under
 # Environment Variables in Coolify. Nothing needs setting for a first run.
 services:
-  dayloop:
-    build: .
+  postgres:
+    image: postgres:17
     restart: unless-stopped
     environment:
+      POSTGRES_USER: dayloop
+      POSTGRES_DB: dayloop
+      # Used once, when the database is first created. Changing it later does
+      # not change the password of a database that already exists. Letters and
+      # digits only: it is also written into DATABASE_URL below.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dayloop}
+    volumes:
+      # A plain folder on the machine, not a Docker-managed volume, so removing
+      # or rebuilding the containers never touches the data. By default it
+      # sits next to this file; HOST_PG_DIR moves it to an absolute path of
+      # your choosing (recommended under Coolify).
+      - ${HOST_PG_DIR:-./pgdata}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dayloop -d dayloop"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # The backend. It has no published port: only the web container, on the
+  # same Docker network, can reach it. It applies database migrations each
+  # time it starts.
+  api-service:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://dayloop:${POSTGRES_PASSWORD:-dayloop}@postgres:5432/dayloop
       TZ: ${TZ:-America/Los_Angeles}
       BASE_URL: ${BASE_URL:-http://localhost:8787}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       CALENDAR_NAME: ${CALENDAR_NAME:-Dayloop}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       BACKUP_DIR: /backups
+    volumes:
+      # Read to show the last backup in Settings, written by "Back up now".
+      - ${HOST_BACKUP_DIR:-./backups}:/backups
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on:
+      - api-service
+    environment:
+      API_URL: http://api-service:8080
     ports:
       # Only this machine can reach the port directly. Tailscale Serve (see the
       # README) is what makes it reachable from your phone. Dayloop has no
       # login, so do not widen this and do not give it a domain in Coolify.
-      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:${HOST_PORT:-8787}:3000"
+
+  # Daily database dumps. Looks every hour, and writes one when the newest is
+  # a day old or there is none, so a machine that was off catches up. Then it
+  # drops the oldest dumps beyond the newest BACKUP_KEEP.
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: dayloop
+      PGDATABASE: dayloop
+      PGPASSWORD: ${POSTGRES_PASSWORD:-dayloop}
+      TZ: ${TZ:-America/Los_Angeles}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
     volumes:
-      # Plain folders on the machine, not Docker-managed volumes, so removing
-      # or rebuilding the container never touches them. By default they sit
-      # next to this file; HOST_DATA_DIR and HOST_BACKUP_DIR move them to an
-      # absolute path of your choosing (recommended under Coolify).
-      - ${HOST_DATA_DIR:-./data}:/data
       - ${HOST_BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["bash", "-c"]
+    # Each $$ below is a single $ by the time the shell sees it.
+    command:
+      - |
+        set -euo pipefail
+        # A dump includes Google sign-ins: readable by its owner only.
+        umask 077
+        trap 'exit 0' TERM INT
+        while true; do
+          if [ -z "$$(find /backups -maxdepth 1 -name 'dayloop-*.sql.gz' -mmin -1440 -print -quit)" ]; then
+            file="/backups/dayloop-$$(date +%Y%m%d-%H%M%S).sql.gz"
+            if pg_dump --clean --if-exists --no-owner --no-privileges | gzip > "$$file.partial"; then
+              mv "$$file.partial" "$$file"
+              echo "Backed up to $$file"
+              ls -1t /backups/dayloop-*.sql.gz | tail -n +$$((BACKUP_KEEP + 1)) | xargs -r rm -f --
+            else
+              rm -f -- "$$file.partial"
+              echo "Backup failed. Trying again in an hour." >&2
+            fi
+          fi
+          sleep 3600 &
+          wait $$!
+        done

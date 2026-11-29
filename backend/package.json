@@ -1,0 +1,47 @@
+{
+  "name": "dayloop-api-service",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Dayloop backend: plans tasks into your hours and writes them to Google Calendar",
+  "type": "module",
+  "main": "dist/src/services/api-service.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "npm run migrate:prod && node --enable-source-maps dist/src/services/api-service.js",
+    "build": "rm -rf dist/ && tsc",
+    "dev": "tsx watch src/services/api-service.ts",
+    "test": "tsx --test $(find src scripts -name '*.test.ts' ! -name '*.integration.test.ts')",
+    "test:integration": "docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from test-runner",
+    "test:integration:local": "NODE_OPTIONS=--disable-warning=ExperimentalWarning tsx --test --test-concurrency=1 $(find src scripts -name '*.integration.test.ts')",
+    "lint": "eslint 'src/**/*.ts' 'scripts/**/*.ts'",
+    "lint:fix": "eslint 'src/**/*.ts' 'scripts/**/*.ts' --fix",
+    "generate": "prisma generate",
+    "migrate": "prisma migrate dev",
+    "migrate:prod": "prisma migrate deploy",
+    "import:sqlite": "node --disable-warning=ExperimentalWarning dist/scripts/import-sqlite.js"
+  },
+  "dependencies": {
+    "@googleapis/calendar": "^20.2.0",
+    "@prisma/client": "^6.19.3",
+    "express": "^5.3.0",
+    "express-validator": "^7.3.2",
+    "google-auth-library": "^11.3.4",
+    "luxon": "^3.7.2",
+    "prisma": "^6.19.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^22.20.7",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-prettier": "^5.5.7",
+    "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

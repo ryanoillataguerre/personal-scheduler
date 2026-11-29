@@ -1,0 +1,55 @@
+import { Router } from 'express';
+import { change } from '../state/change.js';
+import {
+  errorPassthrough,
+  idParam,
+  requireUser,
+  validId,
+} from '../utils/express.js';
+import TasksService from './service.js';
+
+/**
+ * Every route answers { data: State }.
+ *
+ * POST   /tasks
+ * PATCH  /tasks/:id
+ * DELETE /tasks/:id
+ * POST   /tasks/:id/done
+ * POST   /tasks/:id/reopen
+ */
+const router = Router();
+
+router.use(errorPassthrough(requireUser));
+
+router.post(
+  '/',
+  change((req, userId) => new TasksService().create(userId, req.body))
+);
+
+router.patch(
+  '/:id',
+  validId,
+  change((req, userId) =>
+    new TasksService().update(userId, idParam(req), req.body)
+  )
+);
+
+router.delete(
+  '/:id',
+  validId,
+  change((req, userId) => new TasksService().delete(userId, idParam(req)))
+);
+
+router.post(
+  '/:id/done',
+  validId,
+  change((req, userId) => new TasksService().finish(userId, idParam(req)))
+);
+
+router.post(
+  '/:id/reopen',
+  validId,
+  change((req, userId) => new TasksService().reopen(userId, idParam(req)))
+);
+
+export default router;

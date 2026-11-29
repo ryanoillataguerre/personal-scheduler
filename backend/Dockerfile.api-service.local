@@ -1,0 +1,24 @@
+FROM node:22
+
+COPY docker/install-pg-client.sh /tmp/install-pg-client.sh
+RUN sh /tmp/install-pg-client.sh && rm /tmp/install-pg-client.sh
+
+WORKDIR /app
+
+# Copy package files first for better caching
+COPY package.json package-lock.json ./
+
+# Install dependencies
+RUN npm install
+
+# Copy remaining files
+COPY . .
+
+# Generate Prisma client
+RUN npm run generate
+
+EXPOSE 8080
+
+# Apply migrations to the development database, then run with reload.
+# docker-compose.dev.yml mounts src/ and prisma/ over the copies above.
+CMD ["sh", "-c", "npx prisma migrate deploy && npm run dev"]
