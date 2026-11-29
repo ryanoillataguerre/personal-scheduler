@@ -6,9 +6,10 @@
 import { Habit, Task } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { markTaskUnsynced, removeBlocksWhere } from '../blocks/queries.js';
-import type { Settings } from '../settings/service.js';
+import SettingsService, { type Settings } from '../settings/service.js';
 import TasksService from '../tasks/service.js';
-import { NotFoundError } from '../utils/errors/index.js';
+import { parseLogMinutes } from '../tasks/validation.js';
+import { BadRequestError, NotFoundError } from '../utils/errors/index.js';
 import dbClient, { Db, withTx } from '../utils/prisma.js';
 import { asRecord } from '../utils/validation.js';
 import { periodsFor, shape, targetFor } from './periods.js';
@@ -105,6 +106,56 @@ class HabitsService {
         where: { id, userId },
         data: { deletedAt: new Date(now) },
       });
+    });
+  }
+
+  /**
+   * "Log": time spent on a habit, whatever the plan had for it. The minutes go
+   * to today's (daily) or this week's occurrence, and may take it past what
+   * the habit asks for.
+   */
+  async log(
+    userId: string,
+    id: string,
+    body: unknown,
+    now = Date.now()
+  ): Promise<void> {
+    const h = await this.get(userId, id);
+    if (!h.active) {
+      throw new BadRequestError('This habit is paused. Resume it to log time.');
+    }
+    const minutes = parseLogMinutes(body);
+    await withTx(this.db, async (tx) => {
+      const s = await new SettingsService(tx).get(userId);
+      // The occurrence to credit is normally there already; this makes sure.
+      await new HabitsService(tx).sync(userId, now, s);
+      const [period] = periodsFor(h.kind, now, s.zone, 1);
+      const periodStart = new Date(period.start);
+      const row =
+        (await tx.task.findFirst({
+          where: { userId, habitId: id, periodStart },
+        })) ??
+        // Nothing is asked of the habit today or this week (not one of its
+        // days, say). The work still counts: keep it on a finished occurrence
+        // of no length, which the planner leaves alone.
+        (await tx.task.create({
+          data: {
+            userId,
+            title: h.title,
+            priority: h.priority,
+            durationMin: 0,
+            minChunkMin: shape(h).minChunk,
+            allowedBlocks: h.allowedBlocks,
+            tags: h.tags,
+            createdAt: h.createdAt,
+            habitId: id,
+            periodStart,
+            periodEnd: new Date(period.end),
+            status: 'Done',
+            completedAt: new Date(now),
+          },
+        }));
+      await new TasksService(tx).record(userId, row.id, minutes, now);
     });
   }
 
@@ -286,7 +337,14 @@ class HabitsService {
           lt: week.plus({ weeks: 1 }).toJSDate(),
         },
       },
+      include: { habit: { select: { kind: true, sessionMin: true } } },
     });
+    // Time logged past what was asked counts in full, except that a day of a
+    // daily habit is one day however long it ran.
+    const counted = (r: (typeof rows)[number]) =>
+      r.habit?.kind === 'Daily'
+        ? Math.min(r.doneMin, r.durationMin || r.habit.sessionMin)
+        : r.doneMin;
     const upcoming = await this.db.block.findMany({
       where: {
         userId,
@@ -308,10 +366,7 @@ class HabitsService {
         (r) => r.periodStart!.getTime() <= now && now < r.periodEnd!.getTime()
       );
       out.set(id, {
-        weekDoneMin: mine.reduce(
-          (sum, r) => sum + Math.min(r.doneMin, r.durationMin),
-          0
-        ),
+        weekDoneMin: mine.reduce((sum, r) => sum + counted(r), 0),
         weekTargetMin: mine.reduce((sum, r) => sum + r.durationMin, 0),
         nextStart: nextStart.get(id) ?? null,
         current: current

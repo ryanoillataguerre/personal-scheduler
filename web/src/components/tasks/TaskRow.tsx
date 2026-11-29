@@ -5,13 +5,17 @@ import { dayName, dur, horizonKey, PRIORITY, shortDate, when } from "@/lib/forma
 import { blocksText, dueInfo, waiting } from "@/lib/wording";
 import type { State, Task } from "@/types/api";
 
-/** An open task on the Tasks tab. Tapping it opens its sheet. */
+/**
+ * An open task on the Tasks tab. Tapping it opens its sheet; the Log button
+ * beside it records time spent on it.
+ */
 export function TaskRow({
   task: t,
   state: S,
   nextStart,
   noRoomMin,
   onOpen,
+  onLog,
 }: {
   task: Task;
   state: State;
@@ -20,6 +24,7 @@ export function TaskRow({
   /** The minutes of it the plan found no room for, if any. */
   noRoomMin: number | undefined;
   onOpen: () => void;
+  onLog: () => void;
 }) {
   const zone = S.settings.zone;
   const missed = t.missedCount
@@ -45,37 +50,47 @@ export function TaskRow({
     : "";
 
   return (
-    <button className={`task p${t.priority}`} type="button" onClick={onOpen}>
-      <span
-        className="pri"
-        aria-label={`Priority ${t.priority}, ${PRIORITY[t.priority]}`}
+    <div className="taskrow">
+      <button className={`task p${t.priority}`} type="button" onClick={onOpen}>
+        <span
+          className="pri"
+          aria-label={`Priority ${t.priority}, ${PRIORITY[t.priority]}`}
+        >
+          {t.priority}
+        </span>
+        <span>
+          <span className="title">{t.title}</span>
+          <span className="meta">{meta}</span>
+          {due && (
+            <span className={`meta ${due.warn ? "warn" : ""}`}>{due.text}</span>
+          )}
+          {held && (
+            <span className="meta">{`Starts ${shortDate(t.startDate!)}`}</span>
+          )}
+          {next && <span className="meta">{next}</span>}
+          {noRoom && <span className="meta warn">{noRoom}</span>}
+          <TagPills tags={t.tags} />
+          {t.doneMin > 0 && (
+            <span className="bar">
+              <i
+                style={{
+                  width: `${Math.min(100, (t.doneMin / t.durationMin) * 100)}%`,
+                }}
+              />
+            </span>
+          )}
+        </span>
+        {noRoom && <span className="flag" role="img" aria-label="Not scheduled" />}
+      </button>
+      <button
+        className="logbtn"
+        type="button"
+        onClick={onLog}
+        aria-label={`Log time on ${t.title}`}
       >
-        {t.priority}
-      </span>
-      <span>
-        <span className="title">{t.title}</span>
-        <span className="meta">{meta}</span>
-        {due && (
-          <span className={`meta ${due.warn ? "warn" : ""}`}>{due.text}</span>
-        )}
-        {held && (
-          <span className="meta">{`Starts ${shortDate(t.startDate!)}`}</span>
-        )}
-        {next && <span className="meta">{next}</span>}
-        {noRoom && <span className="meta warn">{noRoom}</span>}
-        <TagPills tags={t.tags} />
-        {t.doneMin > 0 && (
-          <span className="bar">
-            <i
-              style={{
-                width: `${Math.min(100, (t.doneMin / t.durationMin) * 100)}%`,
-              }}
-            />
-          </span>
-        )}
-      </span>
-      {noRoom && <span className="flag" role="img" aria-label="Not scheduled" />}
-    </button>
+        Log
+      </button>
+    </div>
   );
 }
 

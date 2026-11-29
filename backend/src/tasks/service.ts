@@ -1,9 +1,12 @@
 import { Task } from '@prisma/client';
 import { markTaskUnsynced, removeBlocksWhere } from '../blocks/queries.js';
+import { GRANULARITY_MIN } from '../plan/types.js';
 import { BadRequestError, NotFoundError } from '../utils/errors/index.js';
 import dbClient, { Db, withTx } from '../utils/prisma.js';
 import { asRecord } from '../utils/validation.js';
-import { parseTask } from './validation.js';
+import { parseLogMinutes, parseTask } from './validation.js';
+
+const MIN = 60_000;
 
 class TasksService {
   constructor(private db: Db = dbClient) {}
@@ -81,6 +84,103 @@ class TasksService {
       await removeBlocksWhere(tx, userId, { taskId: id, status: 'Planned' });
       await markTaskUnsynced(tx, userId, id);
     });
+  }
+
+  /**
+   * Credit minutes of work to a task. Reaching its length finishes it. A task
+   * that is no longer open simply takes the extra minutes.
+   */
+  async credit(
+    userId: string,
+    id: string,
+    minutes: number,
+    now = Date.now()
+  ): Promise<void> {
+    await withTx(this.db, async (tx) => {
+      const task = await tx.task.update({
+        where: { id, userId },
+        data: { doneMin: { increment: minutes } },
+      });
+      if (task.status === 'Open' && task.doneMin >= task.durationMin) {
+        await new TasksService(tx).finish(userId, id, now);
+      } else {
+        await markTaskUnsynced(tx, userId, id);
+      }
+    });
+  }
+
+  /**
+   * Take credited minutes back off a task. One that those minutes had finished
+   * opens again.
+   */
+  async uncredit(userId: string, id: string, minutes: number): Promise<void> {
+    const t = await this.get(userId, id);
+    const doneMin = Math.max(0, t.doneMin - minutes);
+    // A habit occurrence that only existed to hold logged work goes with it.
+    if (t.habitId && t.durationMin === 0 && doneMin === 0) {
+      await this.delete(userId, id);
+      return;
+    }
+    const reopen =
+      t.status === 'Done' &&
+      t.doneMin >= t.durationMin &&
+      doneMin < t.durationMin;
+    await withTx(this.db, async (tx) => {
+      await tx.task.update({
+        where: { id, userId },
+        data: reopen
+          ? { doneMin, status: 'Open', completedAt: null }
+          : { doneMin },
+      });
+      await markTaskUnsynced(tx, userId, id);
+    });
+  }
+
+  /**
+   * Record work done away from the plan: a done block that ends now, credited
+   * to the task. The block puts the work on the Plan tab and the calendar, and
+   * counts toward a daily limit.
+   */
+  async record(
+    userId: string,
+    id: string,
+    minutes: number,
+    now = Date.now()
+  ): Promise<void> {
+    const step = GRANULARITY_MIN * MIN;
+    const end = Math.floor(now / step) * step;
+    await withTx(this.db, async (tx) => {
+      await tx.block.create({
+        data: {
+          userId,
+          taskId: id,
+          status: 'Done',
+          start: new Date(end - minutes * MIN),
+          end: new Date(end),
+          creditMin: minutes,
+        },
+      });
+      await new TasksService(tx).credit(userId, id, minutes, now);
+    });
+  }
+
+  /** "Log": time spent on an open one-off task, whatever the plan had for it. */
+  async log(
+    userId: string,
+    id: string,
+    body: unknown,
+    now = Date.now()
+  ): Promise<void> {
+    const t = await this.get(userId, id);
+    if (t.habitId) {
+      throw new BadRequestError(
+        'This comes from a habit. Log the time on the habit instead.'
+      );
+    }
+    if (t.status !== 'Open') {
+      throw new BadRequestError('That task is already finished.');
+    }
+    await this.record(userId, id, parseLogMinutes(body), now);
   }
 
   async reopen(userId: string, id: string): Promise<void> {

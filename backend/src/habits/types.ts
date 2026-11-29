@@ -38,7 +38,10 @@ export interface HabitInput {
 
 /** Progress, for the Habits tab. */
 export interface HabitProgress {
-  /** Minutes done and asked for in the current Monday-to-Sunday week. */
+  /**
+   * Minutes done and asked for in the current Monday-to-Sunday week. Done can
+   * pass what was asked when extra time is logged.
+   */
   weekDoneMin: number;
   weekTargetMin: number;
   /** Start of the next planned block, if any. Epoch milliseconds. */

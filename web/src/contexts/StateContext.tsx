@@ -12,6 +12,12 @@ import {
 import { api } from "@/lib/endpoints";
 import type { State } from "@/types/api";
 
+/** Something a toast offers to do, such as "Undo". */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 interface StateContextType {
   /** The last state the server sent. Null until the first answer arrives. */
   state: State | null;
@@ -25,29 +31,54 @@ interface StateContextType {
    * Resolves to whether it worked.
    */
   act: (change: () => Promise<State>, done?: string) => Promise<boolean>;
-  /** Show a short message at the bottom of the screen. */
-  toast: (message: string) => void;
+  /**
+   * Show a short message at the bottom of the screen. With an action it stays
+   * up longer and carries a button; tapping the button dismisses it.
+   */
+  toast: (message: string, action?: ToastAction) => void;
   toastMessage: string | null;
+  toastAction: ToastAction | null;
 }
 
 const StateContext = createContext<StateContextType | undefined>(undefined);
 
 const REFRESH_MS = 60_000;
 const TOAST_MS = 3200;
+const TOAST_ACTION_MS = 7000;
 
 export function StateProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Counts the changes made. A background refresh that was already on its way
   // when a change landed is out of date, and its answer is dropped.
   const changes = useRef(0);
 
-  const toast = useCallback((message: string) => {
+  const toast = useCallback((message: string, action?: ToastAction) => {
+    const hide = () => {
+      clearTimeout(toastTimer.current);
+      setToastMessage(null);
+      setToastAction(null);
+    };
     setToastMessage(message);
+    setToastAction(
+      action
+        ? {
+            label: action.label,
+            run: () => {
+              hide();
+              action.run();
+            },
+          }
+        : null
+    );
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToastMessage(null), TOAST_MS);
+    toastTimer.current = setTimeout(
+      hide,
+      action ? TOAST_ACTION_MS : TOAST_MS
+    );
   }, []);
 
   const refresh = useCallback(async () => {
@@ -98,7 +129,15 @@ export function StateProvider({ children }: { children: ReactNode }) {
 
   return (
     <StateContext.Provider
-      value={{ state, loadError, refresh, act, toast, toastMessage }}
+      value={{
+        state,
+        loadError,
+        refresh,
+        act,
+        toast,
+        toastMessage,
+        toastAction,
+      }}
     >
       {children}
     </StateContext.Provider>

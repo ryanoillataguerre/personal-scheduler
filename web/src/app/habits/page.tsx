@@ -10,7 +10,7 @@ import { activeTag } from "@/lib/wording";
 /** The Habits tab: work that repeats, with this week's progress. */
 export default function HabitsPage() {
   const { state: S } = useAppState();
-  const { tagFilter, openHabit } = useUi();
+  const { tagFilter, openHabit, openLog } = useUi();
 
   if (!S) return <Unreachable />;
 
@@ -41,6 +41,7 @@ export default function HabitsPage() {
               habit={h}
               state={S}
               onOpen={() => openHabit(h)}
+              onLog={() => openLog({ kind: "habit", habit: h })}
             />
           ))}
         </>

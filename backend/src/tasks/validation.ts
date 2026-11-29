@@ -3,12 +3,16 @@ import { DateTime } from 'luxon';
 import { normBlocks } from '../scheduler/scheduler.js';
 import { normTags } from '../tags/tags.js';
 import { BadRequestError } from '../utils/errors/index.js';
-import { int } from '../utils/validation.js';
+import { asRecord, int } from '../utils/validation.js';
 import { TaskInput } from './types.js';
 
 const bad = (message: string): never => {
   throw new BadRequestError(message);
 };
+
+/** The minutes in a request to log work done: anything from a minute to a whole day. */
+export const parseLogMinutes = (body: unknown): number =>
+  int(asRecord(body).minutes, 'Minutes', 1, 1440);
 
 /**
  * Check a task sent by the app. With `existing`, anything the request leaves
