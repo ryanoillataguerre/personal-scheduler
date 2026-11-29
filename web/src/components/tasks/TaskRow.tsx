@@ -10,12 +10,15 @@ export function TaskRow({
   task: t,
   state: S,
   nextStart,
+  noRoomMin,
   onOpen,
 }: {
   task: Task;
   state: State;
   /** When its next planned block starts, if it has one. */
   nextStart: number | undefined;
+  /** The minutes of it the plan found no room for, if any. */
+  noRoomMin: number | undefined;
   onOpen: () => void;
 }) {
   const zone = S.settings.zone;
@@ -32,7 +35,14 @@ export function TaskRow({
     ? `Next: ${when(nextStart, S.now, zone)}`
     : held && t.startDate! > horizonKey(S.now, S.settings.horizonDays, zone)
       ? "Planned once its start date is closer"
-      : "No room in your hours yet";
+      : noRoomMin
+        ? ""
+        : "Not planned yet";
+  const noRoom = noRoomMin
+    ? nextStart
+      ? `No room for ${dur(noRoomMin)} of it`
+      : `No room in the next ${S.settings.horizonDays} days`
+    : "";
 
   return (
     <button className={`task p${t.priority}`} type="button" onClick={onOpen}>
@@ -51,7 +61,8 @@ export function TaskRow({
         {held && (
           <span className="meta">{`Starts ${shortDate(t.startDate!)}`}</span>
         )}
-        <span className="meta">{next}</span>
+        {next && <span className="meta">{next}</span>}
+        {noRoom && <span className="meta warn">{noRoom}</span>}
         <TagPills tags={t.tags} />
         {t.doneMin > 0 && (
           <span className="bar">
@@ -63,6 +74,7 @@ export function TaskRow({
           </span>
         )}
       </span>
+      {noRoom && <span className="flag" role="img" aria-label="Not scheduled" />}
     </button>
   );
 }
