@@ -116,7 +116,7 @@ button { cursor: pointer; }
 
 /* ---- Tasks ---- */
 .task {
-  display: grid; grid-template-columns: auto 1fr; gap: 0.75rem; align-items: center;
+  display: grid; grid-template-columns: auto 1fr auto; gap: 0.75rem; align-items: center;
   width: 100%; text-align: left; border: 0; background: var(--surface);
   border-radius: var(--radius); padding: 0.75rem 0.9rem; margin: 0 0 6px;
 }
@@ -131,6 +131,8 @@ button { cursor: pointer; }
 .task .meta { display: block; }
 .task.paused { opacity: 0.6; }
 .meta.warn, .block:not(.now) .warn { color: var(--p1); font-weight: 600; }
+/* The red dot on a task or habit the plan found no room for. */
+.task .flag { width: 0.625rem; height: 0.625rem; border-radius: 50%; background: var(--p1); }
 .task.finished .title { font-weight: 400; color: var(--muted); text-decoration: line-through; }
 .task.finished .pri { background: var(--line); color: var(--muted); }
 .bar { display: block; height: 4px; border-radius: 2px; background: var(--line); margin-top: 0.4rem; overflow: hidden; }

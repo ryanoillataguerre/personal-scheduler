@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { lateNotice, noRoomNotice } from "@/lib/wording";
+import { lateNotice } from "@/lib/wording";
 import type { State } from "@/types/api";
 
-/** The yellow notices at the top of the Plan tab: what needs your attention. */
+/**
+ * The yellow notices at the top of the Plan tab: what needs your attention.
+ * Work that found no room is flagged on its own row, on the Tasks and Habits tabs.
+ */
 export function Notices({ state: S }: { state: State }) {
-  const noRoom = noRoomNotice(S);
   const late = lateNotice(S);
   return (
     <>
@@ -20,7 +22,6 @@ export function Notices({ state: S }: { state: State }) {
           </p>
         )
       )}
-      {noRoom && <p className="notice">{noRoom}</p>}
       {late && <p className="notice">{late}</p>}
     </>
   );

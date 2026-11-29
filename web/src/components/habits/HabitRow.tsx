@@ -2,7 +2,12 @@
 
 import { TagPills } from "@/components/ui/TagPills";
 import { PRIORITY } from "@/lib/format";
-import { blocksText, habitRepeats, habitStatus } from "@/lib/wording";
+import {
+  blocksText,
+  habitNoRoom,
+  habitRepeats,
+  habitStatus,
+} from "@/lib/wording";
 import type { Habit, State } from "@/types/api";
 
 /** A habit on the Habits tab, with this week's progress. Tapping it opens its sheet. */
@@ -16,6 +21,7 @@ export function HabitRow({
   onOpen: () => void;
 }) {
   const [week, next] = habitStatus(h, S.now, S.settings.zone);
+  const noRoom = habitNoRoom(h);
   const pct = h.progress.weekTargetMin
     ? Math.min(100, (h.progress.weekDoneMin / h.progress.weekTargetMin) * 100)
     : 0;
@@ -37,7 +43,9 @@ export function HabitRow({
           {[habitRepeats(h), blocksText(h.blocks)].filter(Boolean).join(", ")}
         </span>
         <span className="meta">{week}</span>
-        {next && <span className="meta">{next}</span>}
+        {next && (
+          <span className={`meta ${noRoom ? "warn" : ""}`}>{next}</span>
+        )}
         <TagPills tags={h.tags} />
         {h.active && pct > 0 && (
           <span className="bar">
@@ -45,6 +53,7 @@ export function HabitRow({
           </span>
         )}
       </span>
+      {noRoom && <span className="flag" role="img" aria-label="Not scheduled" />}
     </button>
   );
 }

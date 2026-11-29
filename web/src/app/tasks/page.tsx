@@ -6,7 +6,7 @@ import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
 import { dur } from "@/lib/format";
-import { activeTag } from "@/lib/wording";
+import { activeTag, noRoomMinutes } from "@/lib/wording";
 
 /** The Tasks tab: one-off tasks, open ones first, then those finished this week. */
 export default function TasksPage() {
@@ -28,6 +28,7 @@ export default function TasksPage() {
   for (const b of S.blocks) {
     if (b.status === "planned" && !next.has(b.taskId)) next.set(b.taskId, b.start);
   }
+  const noRoom = noRoomMinutes(S);
   const total = open.reduce(
     (sum, t) => sum + Math.max(0, t.durationMin - t.doneMin),
     0
@@ -49,6 +50,7 @@ export default function TasksPage() {
           task={t}
           state={S}
           nextStart={next.get(t.id)}
+          noRoomMin={noRoom.get(t.id)}
           onOpen={() => openTask(t)}
         />
       ))}

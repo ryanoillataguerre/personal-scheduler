@@ -7,8 +7,9 @@ import {
   dueInfo,
   habitRepeats,
   habitStatus,
+  habitNoRoom,
   lateNotice,
-  noRoomNotice,
+  noRoomMinutes,
   waiting,
 } from '@/lib/wording';
 import type { Habit, State, Task } from '@/types/api';
@@ -129,7 +130,7 @@ describe('notices on the Plan tab', () => {
     lastMissed: null,
   });
 
-  it('lists one-off tasks that found no room', () => {
+  it('finds the one-off tasks that found no room, and how much of each', () => {
     const S = state({
       tasks: [task(), task({ id: 't2', title: 'Deck' })],
       plan: plan([
@@ -137,27 +138,38 @@ describe('notices on the Plan tab', () => {
         { taskId: 't2', minutes: 30 },
       ]),
     });
-    expect(noRoomNotice(S)).toBe(
-      'No room in the next 14 days for: Taxes (1 h 30 min), Deck (30 min). Add hours, allow it in more blocks, or shorten its smallest piece.'
-    );
+    expect([...noRoomMinutes(S)]).toEqual([
+      ['t1', 90],
+      ['t2', 30],
+    ]);
+    expect(noRoomMinutes(state()).size).toBe(0);
   });
 
-  it('leaves out habits, unknown tasks, and tasks waiting for a start date beyond the plan', () => {
+  it('leaves out habits, unknown and finished tasks, and tasks waiting for a start date beyond the plan', () => {
     const S = state({
       tasks: [
         task({ id: 'habit-occurrence', habitId: 'h1' }),
+        task({ id: 'finished', status: 'done' }),
         task({ id: 'far', startDate: '2026-12-21' }), // the plan reaches the 20th
         task({ id: 'near', title: 'Near', startDate: '2026-12-20' }),
       ],
       plan: plan([
         { taskId: 'habit-occurrence', minutes: 30 },
+        { taskId: 'finished', minutes: 30 },
         { taskId: 'far', minutes: 60 },
         { taskId: 'gone', minutes: 60 },
       ]),
     });
-    expect(noRoomNotice(S)).toBeNull();
+    expect(noRoomMinutes(S).size).toBe(0);
     const withNear = { ...S, plan: plan([{ taskId: 'near', minutes: 60 }]) };
-    expect(noRoomNotice(withNear)).toMatch(/^No room in the next 14 days for: Near \(1 h\)/);
+    expect([...noRoomMinutes(withNear)]).toEqual([['near', 60]]);
+  });
+
+  it('flags a habit with work that found no room, unless it is paused', () => {
+    const short = { ...habit().progress, noRoomMin: 30 };
+    expect(habitNoRoom(habit())).toBe(false);
+    expect(habitNoRoom(habit({ progress: short }))).toBe(true);
+    expect(habitNoRoom(habit({ active: false, progress: short }))).toBe(false);
   });
 
   it('lists open tasks that will miss their deadline', () => {

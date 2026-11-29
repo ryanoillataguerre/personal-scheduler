@@ -81,25 +81,30 @@ export function dueInfo(
   return { text: label, warn: false };
 }
 
-/** The notice for one-off tasks that found no room, or null. Habits report it on their own tab. */
-export function noRoomNotice(
+/**
+ * The minutes of each one-off task that found no room in the plan, by task id.
+ * Habits report theirs through their own progress.
+ */
+export function noRoomMinutes(
   S: Pick<State, 'now' | 'settings' | 'plan' | 'tasks'>
-): string | null {
+): Map<string, number> {
   const zone = S.settings.zone;
   const tasks = new Map(S.tasks.map((t) => [t.id, t]));
   const horizon = horizonKey(S.now, S.settings.horizonDays, zone);
-  const un = S.plan.unscheduled.filter((u) => {
+  const out = new Map<string, number>();
+  for (const u of S.plan.unscheduled) {
     const t = tasks.get(u.taskId);
-    if (!t || t.habitId) return false;
+    if (!t || t.habitId || t.status !== 'open') continue;
     // A task waiting for a start date beyond the plan is not short of room.
-    return !(waiting(t, S.now, zone) && t.startDate! > horizon);
-  });
-  if (!un.length) return null;
-  const names = un
-    .map((u) => `${tasks.get(u.taskId)!.title} (${dur(u.minutes)})`)
-    .join(', ');
-  return `No room in the next ${S.settings.horizonDays} days for: ${names}. Add hours, allow it in more blocks, or shorten its smallest piece.`;
+    if (waiting(t, S.now, zone) && t.startDate! > horizon) continue;
+    out.set(t.id, u.minutes);
+  }
+  return out;
 }
+
+/** True when a habit has work this day or week that found no room in the plan. */
+export const habitNoRoom = (h: Habit): boolean =>
+  h.active && h.progress.noRoomMin > 0;
 
 /** The notice for tasks that will miss their deadline, or null. */
 export function lateNotice(
