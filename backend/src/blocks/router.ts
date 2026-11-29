@@ -13,6 +13,7 @@ import BlocksService from './service.js';
  *
  * POST /blocks/:id/done
  * POST /blocks/:id/skip
+ * POST /blocks/:id/undo
  */
 const router = Router();
 
@@ -28,6 +29,12 @@ router.post(
   '/:id/skip',
   validId,
   change((req, userId) => new BlocksService().skip(userId, idParam(req)))
+);
+
+router.post(
+  '/:id/undo',
+  validId,
+  change((req, userId) => new BlocksService().undo(userId, idParam(req)))
 );
 
 export default router;

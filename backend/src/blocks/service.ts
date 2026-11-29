@@ -3,7 +3,7 @@ import { GRANULARITY_MIN } from '../plan/types.js';
 import TasksService from '../tasks/service.js';
 import { BadRequestError } from '../utils/errors/index.js';
 import dbClient, { Db, withTx } from '../utils/prisma.js';
-import { markTaskUnsynced, removeBlocks } from './queries.js';
+import { removeBlocks } from './queries.js';
 
 const MIN = 60_000;
 
@@ -57,15 +57,7 @@ class BlocksService {
           },
         });
       }
-      const task = await tx.task.update({
-        where: { id: b.taskId, userId },
-        data: { doneMin: { increment: minutes } },
-      });
-      if (task.doneMin >= task.durationMin) {
-        await new TasksService(tx).finish(userId, task.id, now);
-      } else {
-        await markTaskUnsynced(tx, userId, task.id);
-      }
+      await new TasksService(tx).credit(userId, b.taskId, minutes, now);
     });
   }
 
@@ -82,6 +74,23 @@ class BlocksService {
         data: { missedCount: { increment: 1 }, notBefore: b.end },
       });
       await removeBlocks(tx, userId, [b]);
+    });
+  }
+
+  /**
+   * Take back a done block: its minutes come off the task, and the block and
+   * its calendar event go. This is what "Undo" does after logging time.
+   */
+  async undo(userId: string, id: string): Promise<void> {
+    const b = await this.db.block.findFirst({ where: { id, userId } });
+    if (!b || b.status !== 'Done') {
+      throw new BadRequestError('That block is not marked done.');
+    }
+    const minutes =
+      b.creditMin ?? Math.round((b.end.getTime() - b.start.getTime()) / MIN);
+    await withTx(this.db, async (tx) => {
+      await removeBlocks(tx, userId, [b]);
+      await new TasksService(tx).uncredit(userId, b.taskId, minutes);
     });
   }
 }

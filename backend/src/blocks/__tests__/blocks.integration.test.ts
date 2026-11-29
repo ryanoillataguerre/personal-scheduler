@@ -81,3 +81,26 @@ test('a block finished early gives the rest of its slot back', async () => {
   const task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
   assert.deepEqual([task.doneMin, task.status], [120, 'Done']);
 });
+
+test('only a done block of your own can be taken back', async () => {
+  const mine = await makeUser();
+  const theirs = await makeUser();
+  const taskId = await addTask(mine, 'Mine', 120, 60);
+  await plan.planNow(mine, NOW, []);
+  const block = await dbClient.block.findFirstOrThrow({
+    where: { userId: mine },
+  });
+
+  // Still on the plan: there is nothing to take back yet.
+  await assert.rejects(blocks.undo(mine, block.id), BadRequestError);
+
+  await blocks.complete(mine, block.id, at('2026-12-07T11:00'));
+  await assert.rejects(blocks.undo(theirs, block.id), BadRequestError);
+  let task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
+  assert.deepEqual([task.doneMin, task.status], [120, 'Done']);
+
+  await blocks.undo(mine, block.id);
+  task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
+  assert.deepEqual([task.doneMin, task.status], [0, 'Open']);
+  assert.equal(await dbClient.block.count({ where: { userId: mine } }), 0);
+});

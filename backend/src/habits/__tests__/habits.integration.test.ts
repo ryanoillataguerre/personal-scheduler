@@ -7,6 +7,7 @@ import { at, cleanUp, makeUser, ZONE } from '../../__tests__/helpers.js';
 import BlocksService from '../../blocks/service.js';
 import type { Hours } from '../../hours/hours.js';
 import PlanService from '../../plan/service.js';
+import { BadRequestError, NotFoundError } from '../../utils/errors/index.js';
 import dbClient from '../../utils/prisma.js';
 import HabitsService from '../service.js';
 
@@ -517,4 +518,136 @@ test('an occurrence that has not changed is left alone, so its events stay synce
   });
   await plan.planNow(userId, at('2026-12-07T08:05'), []);
   assert.ok((await blocks(id)).every((b) => b.synced));
+});
+
+const minutesOf = (bs: Block[]) =>
+  bs.reduce((sum, b) => sum + (b.end.getTime() - b.start.getTime()) / 60000, 0);
+const progressOf = async (userId: string, id: string, now: number) =>
+  (await habits.progress(userId, [{ id }], now, ZONE, new Map())).get(id)!;
+
+test('time logged on an hours habit counts toward the week, and can pass it', async () => {
+  const userId = await makeUser(HOURS);
+  const now = at('2026-12-07T08:00');
+  const id = await create(
+    userId,
+    { ...base, title: 'Leetcode', kind: 'hours', weeklyMin: 300 },
+    now
+  );
+  await plan.planNow(userId, now, []);
+  const week = (await occurrences(id))[0];
+  const planned = async () =>
+    (await blocks(id, 'planned')).filter((b) => b.taskId === week.id);
+  assert.equal(minutesOf(await planned()), 300);
+
+  // Two hours done off the plan: that much less is left to plan this week.
+  await habits.log(userId, id, { minutes: 120 }, now);
+  await plan.planNow(userId, now, []);
+  assert.equal(minutesOf(await planned()), 180);
+  let p = await progressOf(userId, id, now);
+  assert.deepEqual(
+    [p.weekDoneMin, p.weekTargetMin, p.current],
+    [120, 300, 'open']
+  );
+
+  // Past the week's five hours: the week is done and nothing more is planned.
+  await habits.log(userId, id, { minutes: 240 }, now);
+  await plan.planNow(userId, now, []);
+  assert.equal((await planned()).length, 0);
+  p = await progressOf(userId, id, now);
+  assert.deepEqual(
+    [p.weekDoneMin, p.weekTargetMin, p.current],
+    [360, 300, 'done']
+  );
+
+  // A finished week still takes more.
+  await habits.log(userId, id, { minutes: 30 }, now);
+  const after = (await occurrences(id))[0];
+  assert.deepEqual([after.doneMin, after.status], [390, 'Done']);
+  assert.deepEqual(
+    (await blocks(id, 'done')).map((b) => b.creditMin),
+    [240, 120, 30]
+  );
+});
+
+test('a session logged today uses up today for an "x days a week" habit', async () => {
+  const userId = await makeUser(HOURS);
+  const now = at('2026-12-07T08:00');
+  const id = await create(
+    userId,
+    { ...base, title: 'Gym', kind: 'days', sessionMin: 60, daysPerWeek: 3 },
+    now
+  );
+  await plan.planNow(userId, now, []);
+  assert.equal(show(await blocks(id, 'planned'))[0], 'Mon 7 09:00-10:00');
+
+  await habits.log(userId, id, { minutes: 60 }, now);
+  await plan.planNow(userId, now, []);
+  // One of the three days is in, and it was today: the other two move on.
+  assert.deepEqual(show(await blocks(id, 'planned')).slice(0, 2), [
+    'Tue 8 09:00-10:00',
+    'Wed 9 09:00-10:00',
+  ]);
+  const p = await progressOf(userId, id, now);
+  assert.deepEqual([p.weekDoneMin, p.weekTargetMin], [60, 180]);
+});
+
+test('a daily habit logged on a day off keeps the work, and a day counts once', async () => {
+  const userId = await makeUser(HOURS);
+  // A Saturday, for a habit kept to weekdays.
+  const now = at('2026-12-12T08:00');
+  const id = await create(
+    userId,
+    { ...base, title: 'Stretch', kind: 'daily', days: [1, 2, 3, 4, 5] },
+    now
+  );
+  await plan.planNow(userId, now, []);
+  const today = { habitId: id, periodStart: new Date(at('2026-12-12T00:00')) };
+  assert.equal(await dbClient.task.count({ where: today }), 0);
+
+  await habits.log(userId, id, { minutes: 30 }, now);
+  await habits.log(userId, id, { minutes: 30 }, now);
+  await plan.planNow(userId, now, []);
+  const row = await dbClient.task.findFirstOrThrow({ where: today });
+  assert.deepEqual([row.status, row.durationMin, row.doneMin], ['Done', 0, 60]);
+  // Nothing is planned for today because of it.
+  assert.equal(show(await blocks(id, 'planned'))[0], 'Mon 14 09:00-09:30');
+  const p = await progressOf(userId, id, now);
+  assert.deepEqual(
+    [p.weekDoneMin, p.weekTargetMin, p.current],
+    [30, 0, 'done']
+  );
+
+  // Taking both back leaves no trace of the day.
+  for (const b of await blocks(id, 'done')) {
+    await blocksService.undo(userId, b.id);
+  }
+  assert.equal(await dbClient.task.count({ where: today }), 0);
+  assert.equal((await blocks(id, 'done')).length, 0);
+});
+
+test("a paused habit, or someone else's, takes no logged time", async () => {
+  const mine = await makeUser(HOURS);
+  const theirs = await makeUser(HOURS);
+  const now = at('2026-12-07T08:00');
+  const id = await create(
+    mine,
+    { ...base, title: 'Stretch', kind: 'daily' },
+    now
+  );
+  await plan.planNow(mine, now, []);
+
+  await assert.rejects(
+    habits.log(theirs, id, { minutes: 30 }, now),
+    NotFoundError
+  );
+  await assert.rejects(
+    habits.log(mine, id, { minutes: 0 }, now),
+    BadRequestError
+  );
+  await habits.setActive(mine, id, false, now);
+  await assert.rejects(
+    habits.log(mine, id, { minutes: 30 }, now),
+    (e: Error) => e instanceof BadRequestError && /paused/.test(e.message)
+  );
+  assert.equal((await blocks(id, 'done')).length, 0);
 });

@@ -88,6 +88,7 @@ export interface HabitInput {
 }
 
 export interface HabitProgress {
+  /** Can pass weekTargetMin when extra time is logged. */
   weekDoneMin: number;
   weekTargetMin: number;
   nextStart: number | null;

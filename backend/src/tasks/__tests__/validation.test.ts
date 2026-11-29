@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTask } from '../validation.js';
+import { parseLogMinutes, parseTask } from '../validation.js';
 
 test('a new task gets sensible defaults and tidy lists', () => {
   const t = parseTask({
@@ -52,4 +52,21 @@ test('an empty date clears it', () => {
     startDate: null,
   });
   assert.deepEqual([t.dueDate, t.startDate], [null, null]);
+});
+
+test('logged time is a whole number of minutes, up to a day', () => {
+  assert.equal(parseLogMinutes({ minutes: 45 }), 45);
+  assert.equal(parseLogMinutes({ minutes: '120' }), 120);
+  for (const body of [
+    {},
+    null,
+    { minutes: 0 },
+    { minutes: 12.5 },
+    { minutes: 1441 },
+  ]) {
+    assert.throws(
+      () => parseLogMinutes(body),
+      /Minutes must be a whole number/
+    );
+  }
 });

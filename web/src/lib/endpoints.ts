@@ -33,6 +33,8 @@ export const tasks = {
   /** Mark the whole task done. */
   finish: (id: string) => post(`/tasks/${id}/done`),
   reopen: (id: string) => post(`/tasks/${id}/reopen`),
+  /** Record minutes of work just done on it, whatever the plan had. */
+  log: (id: string, minutes: number) => post(`/tasks/${id}/log`, { minutes }),
 };
 
 export const blocks = {
@@ -40,6 +42,8 @@ export const blocks = {
   done: (id: string) => post(`/blocks/${id}/done`),
   /** "Not now" or "Didn't do it". */
   skip: (id: string) => post(`/blocks/${id}/skip`),
+  /** Take back a done block, and the minutes it gave its task. */
+  undo: (id: string) => post(`/blocks/${id}/undo`),
 };
 
 export const habits = {
@@ -50,6 +54,8 @@ export const habits = {
     apiClient.request<State>({ method: 'DELETE', path: `/habits/${id}` }),
   pause: (id: string) => post(`/habits/${id}/pause`),
   resume: (id: string) => post(`/habits/${id}/resume`),
+  /** Record minutes of work just done on it, whatever the plan had. */
+  log: (id: string, minutes: number) => post(`/habits/${id}/log`, { minutes }),
 };
 
 export const hours = {

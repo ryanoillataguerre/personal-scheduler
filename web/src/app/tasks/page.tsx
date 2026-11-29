@@ -11,7 +11,7 @@ import { activeTag, noRoomMinutes } from "@/lib/wording";
 /** The Tasks tab: one-off tasks, open ones first, then those finished this week. */
 export default function TasksPage() {
   const { state: S } = useAppState();
-  const { tagFilter, openTask } = useUi();
+  const { tagFilter, openTask, openLog } = useUi();
 
   if (!S) return <Unreachable />;
 
@@ -52,6 +52,7 @@ export default function TasksPage() {
           nextStart={next.get(t.id)}
           noRoomMin={noRoom.get(t.id)}
           onOpen={() => openTask(t)}
+          onLog={() => openLog({ kind: "task", task: t })}
         />
       ))}
       {finished.length > 0 && (

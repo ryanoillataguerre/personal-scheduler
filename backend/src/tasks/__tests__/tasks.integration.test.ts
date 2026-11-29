@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { at, cleanUp, makeUser } from '../../__tests__/helpers.js';
 import PlanService from '../../plan/service.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors/index.js';
+import BlocksService from '../../blocks/service.js';
 import dbClient from '../../utils/prisma.js';
 import TasksService from '../service.js';
 
 const tasks = new TasksService();
+const blocks = new BlocksService();
 const plan = new PlanService();
 const NOW = at('2026-12-07T08:00'); // a Monday; the default hours are 09:00-17:00 on weekdays
 
@@ -198,4 +200,117 @@ test("a habit's occurrence cannot be edited as a task", async () => {
     (e: Error) =>
       e instanceof BadRequestError && /Edit the habit/.test(e.message)
   );
+});
+
+test('logged time becomes a done block ending now, and only the rest stays planned', async () => {
+  const userId = await makeUser();
+  const task = await tasks.create(
+    userId,
+    { title: 'Essay', durationMin: 120 },
+    NOW
+  );
+  await plan.planNow(userId, NOW, []);
+
+  // 45 minutes, logged at 08:02: the block ends on the last five-minute mark.
+  await tasks.log(userId, task.id, { minutes: 45 }, at('2026-12-07T08:02'));
+  await plan.planNow(userId, at('2026-12-07T08:02'), []);
+
+  const all = await dbClient.block.findMany({
+    where: { userId },
+    orderBy: { start: 'asc' },
+  });
+  assert.deepEqual(
+    all.map((b) => [b.status, b.start.getTime(), b.end.getTime(), b.creditMin]),
+    [
+      ['Done', at('2026-12-07T07:15'), at('2026-12-07T08:00'), 45],
+      ['Planned', at('2026-12-07T09:00'), at('2026-12-07T10:15'), null],
+    ]
+  );
+  const after = await tasks.get(userId, task.id);
+  assert.deepEqual([after.doneMin, after.status], [45, 'Open']);
+});
+
+test('logging more than is left finishes the task, and undoing it opens the task again', async () => {
+  const userId = await makeUser();
+  const task = await tasks.create(
+    userId,
+    { title: 'Call', durationMin: 60 },
+    NOW
+  );
+  await plan.planNow(userId, NOW, []);
+
+  await tasks.log(userId, task.id, { minutes: 90 }, NOW);
+  const finished = await tasks.get(userId, task.id);
+  assert.deepEqual([finished.doneMin, finished.status], [90, 'Done']);
+  // What was planned for it is gone; the logged block is all that is left.
+  const logged = await dbClient.block.findMany({ where: { userId } });
+  assert.deepEqual(
+    logged.map((b) => [b.status, b.creditMin]),
+    [['Done', 90]]
+  );
+
+  await dbClient.block.update({
+    where: { id: logged[0].id },
+    data: { eventId: 'evt-logged', synced: true },
+  });
+  await blocks.undo(userId, logged[0].id);
+  const reopened = await tasks.get(userId, task.id);
+  assert.deepEqual(
+    [reopened.doneMin, reopened.status, reopened.completedAt],
+    [0, 'Open', null]
+  );
+  assert.equal(await dbClient.block.count({ where: { userId } }), 0);
+  assert.equal(
+    await dbClient.pendingEventDelete.count({
+      where: { userId, eventId: 'evt-logged' },
+    }),
+    1
+  );
+});
+
+test('only an open one-off task of your own takes logged time', async () => {
+  const mine = await makeUser();
+  const theirs = await makeUser();
+  const task = await tasks.create(
+    mine,
+    { title: 'Mine', durationMin: 60 },
+    NOW
+  );
+
+  await assert.rejects(
+    tasks.log(theirs, task.id, { minutes: 30 }, NOW),
+    NotFoundError
+  );
+  await assert.rejects(
+    tasks.log(mine, task.id, { minutes: 0 }, NOW),
+    BadRequestError
+  );
+  await assert.rejects(tasks.log(mine, task.id, {}, NOW), BadRequestError);
+
+  const habit = await dbClient.habit.create({
+    data: { userId: mine, title: 'Stretch', kind: 'Daily' },
+  });
+  const occurrence = await dbClient.task.create({
+    data: {
+      userId: mine,
+      title: 'Stretch',
+      durationMin: 30,
+      minChunkMin: 30,
+      habitId: habit.id,
+      periodStart: new Date(at('2026-12-07T00:00')),
+      periodEnd: new Date(at('2026-12-08T00:00')),
+    },
+  });
+  await assert.rejects(
+    tasks.log(mine, occurrence.id, { minutes: 30 }, NOW),
+    (e: Error) => e instanceof BadRequestError && /on the habit/.test(e.message)
+  );
+
+  await tasks.finish(mine, task.id, NOW);
+  await assert.rejects(
+    tasks.log(mine, task.id, { minutes: 30 }, NOW),
+    (e: Error) =>
+      e instanceof BadRequestError && /already finished/.test(e.message)
+  );
+  assert.equal(await dbClient.block.count({ where: { userId: mine } }), 0);
 });

@@ -14,6 +14,7 @@ import HabitsService from './service.js';
  * POST   /habits
  * PATCH  /habits/:id
  * DELETE /habits/:id
+ * POST   /habits/:id/log     { minutes }
  * POST   /habits/:id/pause
  * POST   /habits/:id/resume
  */
@@ -38,6 +39,14 @@ router.delete(
   '/:id',
   validId,
   change((req, userId) => new HabitsService().delete(userId, idParam(req)))
+);
+
+router.post(
+  '/:id/log',
+  validId,
+  change((req, userId) =>
+    new HabitsService().log(userId, idParam(req), req.body)
+  )
 );
 
 router.post(

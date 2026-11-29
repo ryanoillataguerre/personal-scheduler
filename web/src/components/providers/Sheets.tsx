@@ -1,13 +1,14 @@
 "use client";
 
 import { HabitSheet } from "@/components/habits/HabitSheet";
+import { LogSheet } from "@/components/log/LogSheet";
 import { TaskSheet } from "@/components/tasks/TaskSheet";
 import { Sheet } from "@/components/ui/Sheet";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
 
 /**
- * The task or habit sheet, when one is open. It lives beside the pages and
+ * The task, habit or log sheet, when one is open. It lives beside the pages and
  * not inside one, because the + button and the Plan tab open the same sheets.
  */
 export function Sheets() {
@@ -19,8 +20,10 @@ export function Sheets() {
     <Sheet key={sheet.key} onClose={closeSheet}>
       {sheet.kind === "task" ? (
         <TaskSheet task={sheet.task} state={state} />
-      ) : (
+      ) : sheet.kind === "habit" ? (
         <HabitSheet habit={sheet.habit} state={state} />
+      ) : (
+        <LogSheet target={sheet.target} state={state} />
       )}
     </Sheet>
   );

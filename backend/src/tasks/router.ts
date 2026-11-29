@@ -15,6 +15,7 @@ import TasksService from './service.js';
  * PATCH  /tasks/:id
  * DELETE /tasks/:id
  * POST   /tasks/:id/done
+ * POST   /tasks/:id/log     { minutes }
  * POST   /tasks/:id/reopen
  */
 const router = Router();
@@ -44,6 +45,14 @@ router.post(
   '/:id/done',
   validId,
   change((req, userId) => new TasksService().finish(userId, idParam(req)))
+);
+
+router.post(
+  '/:id/log',
+  validId,
+  change((req, userId) =>
+    new TasksService().log(userId, idParam(req), req.body)
+  )
 );
 
 router.post(
