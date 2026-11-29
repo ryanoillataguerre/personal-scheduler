@@ -77,7 +77,9 @@ export function TaskSheet({ task, state: S }: { task: Task | null; state: State 
         maxLength={200}
         required
         autoComplete="off"
-        autoFocus={isNew}
+        // A new one starts with the cursor in its name. An existing one opens
+        // without it, so the keyboard stays down until you tap a field.
+        data-autofocus={isNew ? '' : undefined}
       />
       <PriorityPicker id="l-pri" value={priority} onChange={setPriority} />
       <div className="row">

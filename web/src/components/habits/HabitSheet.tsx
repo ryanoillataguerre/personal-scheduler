@@ -120,7 +120,9 @@ export function HabitSheet({ habit, state: S }: { habit: Habit | null; state: St
         maxLength={200}
         required
         autoComplete="off"
-        autoFocus={isNew}
+        // A new one starts with the cursor in its name. An existing one opens
+        // without it, so the keyboard stays down until you tap a field.
+        data-autofocus={isNew ? '' : undefined}
       />
       <span className="label" id="l-kind">
         Repeats
