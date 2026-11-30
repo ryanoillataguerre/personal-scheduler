@@ -11,6 +11,8 @@ export interface HourRange {
   name?: string | null;
   /** Reserve the block for work that picks its name. Only meaningful on a named block. */
   strict?: boolean;
+  /** Minutes of the block to keep free: nothing is planned into them. Left out for none. */
+  freeMin?: number;
 }
 
 export interface Hours {
@@ -35,6 +37,24 @@ export const DEFAULT_HOURS: Hours = {
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+/**
+ * Which end of a block its free time is kept at: the start of a block that
+ * sits mostly in the morning (its middle is before noon), so the day begins
+ * gently, and the end of any later block, so the day winds down.
+ */
+export const freeAt = (r: Pick<HourRange, 'start' | 'end'>): 'start' | 'end' =>
+  minutes(r.start) + minutes(r.end) < 2 * 12 * 60 ? 'start' : 'end';
+
+/** The free time to keep on a range: a whole number of minutes, no more than the range has. */
+function parseFree(raw: unknown, start: string, end: string): number {
+  const free = raw == null || raw === '' ? 0 : Number(raw);
+  if (!Number.isInteger(free) || free < 0)
+    throw new Error('Free time must be a whole number of minutes');
+  return Math.min(free, minutes(end) - minutes(start));
+}
+
 function parseRange(r: unknown): HourRange {
   const o = (r ?? {}) as Record<string, unknown>;
   const start = String(o.start ?? '');
@@ -46,7 +66,14 @@ function parseRange(r: unknown): HourRange {
     throw new Error(`A time range must end after it starts (${start}–${end})`);
   // "location" is what this field was called before blocks had names.
   const name = normName((o.name ?? o.location) as string | null);
-  return { start, end, name, strict: name !== null && o.strict === true };
+  const freeMin = parseFree(o.freeMin, start, end);
+  return {
+    start,
+    end,
+    name,
+    strict: name !== null && o.strict === true,
+    ...(freeMin > 0 && { freeMin }),
+  };
 }
 
 /** Read hours saved by an earlier version, where a block's name was its "location". */
@@ -59,6 +86,7 @@ export function upgradeHours(stored: Hours): Hours {
         end: r.end,
         name,
         strict: name !== null && r.strict === true,
+        ...(r.freeMin ? { freeMin: r.freeMin } : {}),
       };
     });
   const map = (days: Record<string, HourRange[]>) =>
@@ -123,6 +151,7 @@ export function expandWindows(
           name: normName(r.name),
           strict: r.strict === true,
           day: date,
+          ...(r.freeMin ? { freeMin: r.freeMin, freeAt: freeAt(r) } : {}),
         });
     }
   }

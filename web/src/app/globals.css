@@ -86,6 +86,25 @@ button { cursor: pointer; }
   min-height: var(--h, 3.5rem);
   display: flex; flex-direction: column; gap: 0.1rem;
 }
+/* A stretch of the day's hours, holding the blocks planned into it. Named hours wear their Hours-tab color. */
+.hoursbox {
+  --bc: var(--muted);
+  margin: 0 0 0.6rem; padding: 0.45rem 0.4rem 0.1rem 0;
+  border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); border-radius: calc(var(--radius) + 4px);
+  background: color-mix(in srgb, var(--bc) 7%, transparent);
+}
+.hourshead {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem;
+  padding: 0 0.4rem 0.4rem var(--rail); font-size: 0.875rem;
+}
+.hourshead b { font-weight: 700; color: var(--bc); overflow-wrap: anywhere; }
+.hourshead span { color: var(--muted); white-space: nowrap; }
+.hoursfree { margin: 0; padding: 0 0 0.4rem var(--rail); font-size: 0.875rem; color: var(--muted); }
+/* The time these hours keep free: a dashed stand-in where a block would go. */
+.hourskept {
+  margin: 0 0 6px var(--rail); padding: 0.4rem 0.8rem; font-size: 0.875rem; color: var(--muted);
+  border: 1px dashed color-mix(in srgb, var(--bc) 55%, transparent); border-radius: var(--radius);
+}
 .block .title { font-weight: 600; overflow-wrap: anywhere; }
 .block .meta { font-size: 0.875rem; color: var(--muted); }
 .block.p1 { --pc: var(--p1); } .block.p2 { --pc: var(--p2); }
@@ -205,6 +224,11 @@ button { cursor: pointer; }
 .range { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.4rem; margin-top: 0.6rem; align-items: center; }
 .range input[type="text"] { grid-column: 1 / 3; }
 .range .strict { grid-column: 1 / -1; font-size: 0.9375rem; min-height: 2.25rem; }
+.range .keepfree {
+  grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.75rem;
+  margin: 0; font-weight: 400;
+}
+.range .keepnote { grid-column: 1 / -1; margin: 0; }
 .range + .range { border-top: 1px solid var(--line); padding-top: 0.6rem; }
 .link { border: 0; background: none; padding: 0.4rem 0; color: var(--p3); font-weight: 600; min-height: 2.75rem; }
 .x { border: 0; background: none; color: var(--muted); font-size: 1.25rem; width: 2.5rem; height: 2.75rem; }

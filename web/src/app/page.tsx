@@ -2,15 +2,21 @@
 
 import { useState } from "react";
 import { BlockCard } from "@/components/plan/BlockCard";
+import { HoursBox } from "@/components/plan/HoursBox";
 import { Notices } from "@/components/plan/Notices";
 import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
 import { api } from "@/lib/endpoints";
-import { dayKey, dayName, dur, longDay } from "@/lib/format";
+import { dayKey, dayName, dur, longDay, weekColor } from "@/lib/format";
+import { daySections } from "@/lib/plan";
+import { blockNames } from "@/lib/wording";
 import type { Block, Task } from "@/types/api";
 
-/** The Plan tab: the day as a time rail, from today on. */
+/**
+ * The Plan tab: the day as a time rail, from today on. Each day's blocks sit
+ * inside the hours they were planned into.
+ */
 export default function PlanPage() {
   const { state: S, act } = useAppState();
   const { openTask, openHabit } = useUi();
@@ -22,6 +28,7 @@ export default function PlanPage() {
   const zone = S.settings.zone;
   const tasks = new Map(S.tasks.map((t) => [t.id, t]));
   const blocks = S.blocks.filter((b) => tasks.has(b.taskId));
+  const names = blockNames(S.hours);
   const today = dayKey(S.now, zone);
   const left = blocks.filter(
     (b) => b.status === "planned" && dayKey(b.start, zone) === today
@@ -57,6 +64,20 @@ export default function PlanPage() {
       : act(() => api.blocks.skip(block.id), "Moved to a later slot");
   };
 
+  const card = (b: Block) => (
+    <BlockCard
+      key={b.id}
+      block={b}
+      task={tasks.get(b.taskId)!}
+      state={S}
+      open={openBlock === b.id}
+      onToggle={() => setOpenBlock(openBlock === b.id ? null : b.id)}
+      onDone={() => mark(b, "done")}
+      onSkip={() => mark(b, "skip")}
+      onEdit={() => edit(tasks.get(b.taskId)!)}
+    />
+  );
+
   return (
     <>
       <h1>{longDay(S.now, zone)}</h1>
@@ -79,19 +100,21 @@ export default function PlanPage() {
               {`${name} `}
               <span>{date}</span>
             </h2>
-            {day.blocks.map((b) => (
-              <BlockCard
-                key={b.id}
-                block={b}
-                task={tasks.get(b.taskId)!}
-                state={S}
-                open={openBlock === b.id}
-                onToggle={() => setOpenBlock(openBlock === b.id ? null : b.id)}
-                onDone={() => mark(b, "done")}
-                onSkip={() => mark(b, "skip")}
-                onEdit={() => edit(tasks.get(b.taskId)!)}
-              />
-            ))}
+            {daySections(day.blocks, S.hours, day.key, S.now, zone).map(
+              (s) =>
+                s.range ? (
+                  <HoursBox
+                    key={`${s.range.start}-${s.range.end}-${s.range.name}`}
+                    range={s.range}
+                    color={weekColor(names, s.range.name)}
+                    empty={!s.blocks.length}
+                  >
+                    {s.blocks.map(card)}
+                  </HoursBox>
+                ) : (
+                  s.blocks.map(card)
+                )
+            )}
           </section>
         );
       })}

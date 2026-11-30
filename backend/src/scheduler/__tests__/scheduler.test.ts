@@ -5,6 +5,7 @@ import {
   schedule,
   chunkFor,
   normBlocks,
+  plannable,
   subtract,
   type SchedTask,
   type Window,
@@ -690,4 +691,89 @@ test('subtract cuts intervals', () => {
       { start: 30, end: 90 },
     ]
   );
+});
+
+const span = (list: { start: number; end: number }[]) =>
+  list.map((p) => `${hm(p.start)}-${hm(p.end).slice(4)}`);
+
+test('time kept free is left out of a window, at the end it is kept at', () => {
+  const morning = win('2026-12-07T08:00', '2026-12-07T12:00');
+  assert.deepEqual(span(plannable(morning, [])), ['Mon 08:00-12:00']);
+  assert.deepEqual(span(plannable({ ...morning, freeMin: 90 }, [])), [
+    'Mon 09:30-12:00',
+  ]);
+  assert.deepEqual(
+    span(plannable({ ...morning, freeMin: 90, freeAt: 'end' }, [])),
+    ['Mon 08:00-10:30']
+  );
+  // Keeping the whole window free leaves nothing to plan into.
+  assert.deepEqual(plannable({ ...morning, freeMin: 240 }, []), []);
+});
+
+test('a calendar event in the free time pushes it further in, it does not count as free', () => {
+  const morning = win('2026-12-07T08:00', '2026-12-07T12:00');
+  const meeting = [
+    { start: at('2026-12-07T08:30'), end: at('2026-12-07T09:30') },
+  ];
+  // Free: 08:00-08:30 and 09:30-10:30. The rest can be planned.
+  assert.deepEqual(span(plannable({ ...morning, freeMin: 90 }, meeting)), [
+    'Mon 10:30-12:00',
+  ]);
+  const late = [{ start: at('2026-12-07T11:00'), end: at('2026-12-07T12:00') }];
+  assert.deepEqual(
+    span(plannable({ ...morning, freeMin: 90, freeAt: 'end' }, late)),
+    ['Mon 08:00-09:30']
+  );
+});
+
+test('nothing is planned into the time a window keeps free', () => {
+  const windows = [
+    { ...win('2026-12-07T08:00', '2026-12-07T12:00'), freeMin: 90 },
+    {
+      ...win('2026-12-07T19:00', '2026-12-07T23:00'),
+      freeMin: 90,
+      freeAt: 'end' as const,
+    },
+    win('2026-12-08T08:00', '2026-12-08T12:00'),
+  ];
+  const r = schedule({
+    now: at('2026-12-07T07:00'),
+    tasks: [task(1, { remainingMin: 420, minChunkMin: 30 })],
+    windows,
+    busy: [],
+  });
+  // 2 h 30 min each in the morning and the evening, and the rest the next day.
+  assert.deepEqual(show(r), [
+    '1@Mon 09:30-12:00',
+    '1@Mon 19:00-21:30',
+    '1@Tue 08:00-10:00',
+  ]);
+});
+
+test('the free time stays where it is as the day goes on', () => {
+  const windows = [
+    { ...win('2026-12-07T08:00', '2026-12-07T12:00'), freeMin: 90 },
+    {
+      ...win('2026-12-07T19:00', '2026-12-07T23:00'),
+      freeMin: 90,
+      freeAt: 'end' as const,
+    },
+  ];
+  const plan = (now: string) =>
+    show(
+      schedule({
+        now: at(now),
+        tasks: [task(1, { remainingMin: 600, minChunkMin: 30 })],
+        windows,
+        busy: [],
+      })
+    );
+  // Mid-morning, past the free start: the rest of the morning can be used.
+  assert.deepEqual(plan('2026-12-07T10:15'), [
+    '1@Mon 10:15-12:00',
+    '1@Mon 19:00-21:30',
+  ]);
+  // In the evening the last hour and a half stays free however late it gets.
+  assert.deepEqual(plan('2026-12-07T21:00'), ['1@Mon 21:00-21:30']);
+  assert.deepEqual(plan('2026-12-07T21:45'), []);
 });
