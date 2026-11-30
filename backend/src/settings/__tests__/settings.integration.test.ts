@@ -41,6 +41,7 @@ test("saving settings changes only that user's settings and calendar events", as
   });
   assert.deepEqual(await settings.get(mine), {
     zone: 'Europe/Madrid',
+    zoneConfirmed: true,
     graceMin: 30,
     horizonDays: 7,
     bufferMin: 10,
@@ -50,6 +51,7 @@ test("saving settings changes only that user's settings and calendar events", as
   });
   assert.deepEqual(await settings.get(theirs), {
     zone: ZONE,
+    zoneConfirmed: false,
     graceMin: 15,
     horizonDays: 14,
     bufferMin: 0,
@@ -72,6 +74,10 @@ test('a setting left out keeps its value, and a bad one is refused', async () =>
     [s.bufferMin, s.graceMin, s.reminderMin, s.zone],
     [5, 15, 0, ZONE]
   );
+  // The zone is still the server's guess until a zone is saved from the app.
+  assert.equal(s.zoneConfirmed, false);
+  await settings.update(userId, { zone: ZONE });
+  assert.equal((await settings.get(userId)).zoneConfirmed, true);
 
   await assert.rejects(
     settings.update(userId, { zone: 'Mars/Olympus' }),

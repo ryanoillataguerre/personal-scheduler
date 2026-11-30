@@ -126,6 +126,11 @@ button { cursor: pointer; }
 .btn.ghost { background: transparent; color: var(--ink); }
 .btn.danger { background: transparent; color: var(--p1); border-color: var(--p1); }
 .btn.wide { width: 100%; }
+/* A link drawn as a button, for addresses that need a full page load. */
+.linkbtn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.people { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.people li { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; align-items: center; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+.people li > div { min-width: 0; overflow-wrap: anywhere; }
 .block.now .btn { background: var(--on-color); color: var(--pc); border-color: var(--on-color); }
 .block.now .btn.ghost { background: transparent; color: var(--on-color); }
 .btn:disabled { opacity: 0.5; }

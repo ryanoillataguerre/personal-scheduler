@@ -25,7 +25,7 @@ export function BackupsCard({
       <h2>Backups</h2>
       <div className="card">
         <p>
-          {`${last} A full copy of your data is saved every 24 hours, and the newest ${backup.keep} are kept.`}
+          {`${last} A full copy of everyone's data is saved every 24 hours, and the newest ${backup.keep} are kept.`}
         </p>
         <p className="small muted">
           {backup.dir === "/backups" ? (
@@ -41,7 +41,7 @@ export function BackupsCard({
               <code>{backup.dir}</code>
             </>
           )}
-          {". Each copy includes your Google sign-in, so keep them private."}
+          {". Each copy holds every account's data and calendar access, so keep them private."}
         </p>
         <button className="btn ghost" type="button" onClick={onBackup}>
           Back up now

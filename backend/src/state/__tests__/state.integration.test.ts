@@ -136,7 +136,14 @@ test('only the owner of the server sees backups', async () => {
     const mine = await state.get(owner, NOW);
     assert.ok(mine.backup);
     assert.deepEqual(Object.keys(mine.backup), ['last', 'keep', 'dir']);
-    assert.equal((await state.get(friend, NOW)).backup, null);
+    assert.deepEqual(mine.me, { email, displayName: null, isOwner: true });
+    const theirs = await state.get(friend, NOW);
+    assert.equal(theirs.backup, null);
+    assert.deepEqual(theirs.me, {
+      email: null,
+      displayName: null,
+      isOwner: false,
+    });
   } finally {
     if (before === undefined) delete process.env.OWNER_EMAIL;
     else process.env.OWNER_EMAIL = before;

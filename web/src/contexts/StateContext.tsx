@@ -125,6 +125,25 @@ export function StateProvider({ children }: { children: ReactNode }) {
     };
   }, [refresh]);
 
+  // A new account starts in the server's time zone, which is wrong for
+  // someone who lives elsewhere. Send this browser's zone, once.
+  const zoneSent = useRef(false);
+  const zoneConfirmed = state?.settings.zoneConfirmed;
+  useEffect(() => {
+    if (zoneConfirmed !== false || zoneSent.current) return;
+    zoneSent.current = true;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!zone) return;
+    api.settings.save({ zone }).then(
+      (fresh) => {
+        changes.current++;
+        setState(fresh);
+      },
+      // Not worth a message. The zone can be set by hand in Settings.
+      () => {}
+    );
+  }, [zoneConfirmed]);
+
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   return (

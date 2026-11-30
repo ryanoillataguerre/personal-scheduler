@@ -542,7 +542,12 @@ async function main(): Promise<number> {
   }
   const dryRun = flags.has('--dry-run');
   try {
-    const userId = await new UsersService().ensureOwner();
+    // On a new database there is no owner yet. One is made here, with the
+    // OWNER_EMAIL address, and signing in with that address claims it.
+    const users = new UsersService();
+    const userId =
+      (await users.ensureOwner()) ??
+      (await users.create({ email: config.ownerEmail })).id;
     console.log(
       `Importing ${file} for the owner (user ${userId})${dryRun ? ', as a dry run' : ''}.`
     );

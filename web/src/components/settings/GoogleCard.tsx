@@ -3,8 +3,9 @@
 import type { State } from "@/types/api";
 
 /**
- * The Google Calendar card on the Settings tab. It shows one of three things:
- * how to set the server up, a Connect button, or the calendars to treat as busy.
+ * The Google Calendar card on the Settings tab. Signing in is on the Account
+ * card; this one is about the calendar only. It shows a Connect button, or
+ * the calendars to treat as busy.
  */
 export function GoogleCard({
   state: S,
@@ -21,53 +22,22 @@ export function GoogleCard({
   const g = S.google;
 
   let body;
-  if (!g.configured) {
+  if (!g.connected) {
     body = (
       <>
         <p>
-          {"Add "}
-          <code>GOOGLE_CLIENT_ID</code>
-          {" and "}
-          <code>GOOGLE_CLIENT_SECRET</code>
-          {" to "}
-          <code>.env</code>
-          {" and restart. The README walks through creating them."}
-        </p>
-        <p className="small muted">
-          {"Redirect address to give Google: "}
-          <code>{g.redirectUri}</code>
-        </p>
-      </>
-    );
-  } else if (!g.connected) {
-    const home = new URL(g.redirectUri).origin;
-    body = (
-      <>
-        <p>
-          Connect once so blocks show up in your calendar and your events block
-          time.
+          <strong>Calendar not connected.</strong> Connect it so blocks show up
+          in your calendar and your events block time.
         </p>
         {/* A plain link, not next/link: /oauth/start is not a page. It
             answers with a redirect to Google, which needs a full navigation. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a
-          className="btn"
-          href="/oauth/start"
-          style={{
-            display: "inline-block",
-            textDecoration: "none",
-            textAlign: "center",
-          }}
-        >
+        <a className="btn linkbtn" href="/oauth/start?connect=1">
           Connect Google Calendar
         </a>
-        {home !== window.location.origin && (
-          <p className="hint">
-            {"Google sends you back to "}
-            <code>{home}</code>
-            {", so do this step from a browser that can open that address."}
-          </p>
-        )}
+        <p className="hint">
+          Google asks what Dayloop may do. Leave the calendar boxes ticked.
+        </p>
       </>
     );
   } else {

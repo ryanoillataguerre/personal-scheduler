@@ -2,7 +2,6 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addTask, at, cleanUp, makeUser } from '../../__tests__/helpers.js';
 import PlanService from '../../plan/service.js';
-import { BadRequestError } from '../../utils/errors/index.js';
 import dbClient from '../../utils/prisma.js';
 import GoogleService from '../service.js';
 
@@ -78,27 +77,44 @@ test("disconnecting forgets only that user's Google sign-in and events", async (
   assert.equal(account.calendarId, `cal-${theirs}`);
 });
 
-test('a sign-in link is tied to the user it was made for and works once', async () => {
+test('disconnecting keeps the account and turns calendar use off', async () => {
   const userId = await makeUser();
-  const url = new URL(google.authUrl(userId));
-  assert.equal(url.hostname, 'accounts.google.com');
+  await connect(userId);
+  const user = () => dbClient.user.findUniqueOrThrow({ where: { id: userId } });
+  assert.equal((await user()).calendarSync, true);
+
+  await google.disconnect(userId);
+
+  assert.equal((await user()).calendarSync, false);
+  assert.equal(await google.connected(userId), false);
+  assert.equal(await google.revocableToken(userId), null);
+});
+
+test('tokens are merged into what is stored, and nothing is stored without a refresh token', async () => {
+  const userId = await makeUser();
+  // An access token alone would stop working within the hour.
+  assert.equal(await google.saveTokens(userId, { access_token: 'a1' }), false);
+  assert.equal(await google.connected(userId), false);
+
   assert.equal(
-    url.searchParams.get('redirect_uri'),
-    'https://dayloop.example/oauth/callback'
+    await google.saveTokens(userId, {
+      access_token: 'a2',
+      refresh_token: 'r1',
+      id_token: 'who-signed-in',
+    }),
+    true
   );
+  assert.equal(await google.saveTokens(userId, { access_token: 'a3' }), true);
+  const account = await dbClient.googleAccount.findUniqueOrThrow({
+    where: { userId },
+  });
+  // The newest access token, the refresh token from before, no ID token.
+  assert.deepEqual(account.tokens, { access_token: 'a3', refresh_token: 'r1' });
+  assert.equal(await google.revocableToken(userId), 'r1');
   assert.equal(
     GoogleService.redirectUri(),
     'https://dayloop.example/oauth/callback'
   );
-  const state = url.searchParams.get('state');
-  assert.match(state ?? '', /^[0-9a-f]{32}$/);
-
-  // A state Google never issued for us is refused before anything is asked of Google.
-  await assert.rejects(
-    google.finishAuth('code', 'not-a-real-state'),
-    BadRequestError
-  );
-  assert.equal(await google.connected(userId), false);
 });
 
 test('a user who is not connected has no busy time and nothing to sync', async () => {

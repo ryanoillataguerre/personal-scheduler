@@ -7,6 +7,9 @@ import { apiClient } from './apiClient';
 import type {
   HabitInput,
   Hours,
+  Invite,
+  Member,
+  SessionInfo,
   Settings,
   State,
   TaskInput,
@@ -86,6 +89,38 @@ export const backups = {
   create: () => post('/backups'),
 };
 
+// The ones below are about the account, not the plan, so they do not answer
+// with the State.
+
+export const account = {
+  /** The browsers you are signed in on. */
+  sessions: () => apiClient.request<SessionInfo[]>({ path: '/auth/sessions' }),
+  /** Sign out of this browser. Answered by the web app, which drops the cookie. */
+  signOut: () => apiClient.request<unknown>({ method: 'POST', path: '/signout' }),
+  /** End every session of yours, this one included. */
+  signOutEverywhere: () =>
+    apiClient.request<unknown>({ method: 'POST', path: '/auth/signout-all' }),
+  /** Delete your account and everything in it. Not for the owner. */
+  remove: () => apiClient.request<unknown>({ method: 'DELETE', path: '/users/me' }),
+};
+
+/** Owner only. Each answers the invite list as it now stands. */
+export const invites = {
+  list: () => apiClient.request<Invite[]>({ path: '/invites' }),
+  add: (email: string) =>
+    apiClient.request<Invite[]>({ method: 'POST', path: '/invites', body: { email } }),
+  remove: (id: string) =>
+    apiClient.request<Invite[]>({ method: 'DELETE', path: `/invites/${id}` }),
+};
+
+/** Owner only. */
+export const members = {
+  list: () => apiClient.request<Member[]>({ path: '/users' }),
+  /** Remove a member and all their data. Answers who is left. */
+  remove: (id: string) =>
+    apiClient.request<Member[]>({ method: 'DELETE', path: `/users/${id}` }),
+};
+
 export const api = {
   state,
   plan,
@@ -96,4 +131,7 @@ export const api = {
   settings,
   google,
   backups,
+  account,
+  invites,
+  members,
 };

@@ -96,10 +96,13 @@ In the app, a block under way offers **Done**, **Did part** and **Not now**.
 Needs Docker with the Compose plugin.
 
 ```sh
+cp .env.example .env    # then set OWNER_EMAIL, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
 docker compose up -d --build
 ```
 
-Open http://localhost:8787 on the machine.
+Open http://localhost:8787 on the machine and sign in with Google.
+
+Dayloop signs people in with Google and nothing else, so it needs three settings before it will start: `OWNER_EMAIL`, your own Google address, and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from [Set up Google sign-in](#set-up-google-sign-in). Without them the backend stops at startup and says which is missing.
 
 This starts four containers:
 
@@ -110,7 +113,7 @@ This starts four containers:
 | `postgres` | The database. |
 | `backup` | Writes a dump of the database every day. |
 
-Settings such as the time zone and the Google sign-in go in a `.env` file next to `docker-compose.yml`. Copy `.env.example` to `.env` to start one; without it the defaults in `docker-compose.yml` apply. Set `OWNER_EMAIL` to your own address: it marks you as the owner of the server, which today only decides who sees the Backups section in Settings.
+Settings go in a `.env` file next to `docker-compose.yml`. `OWNER_EMAIL` marks you as the owner of the server. The owner can always sign in, decides who else may (see [Accounts](#accounts)), and is the only one who sees the People and Backups sections in Settings.
 
 To run it under Coolify instead, see [Deploy with Coolify](#deploy-with-coolify). If you ran the earlier SQLite version, see [Moving from the SQLite version](#moving-from-the-sqlite-version) first.
 
@@ -126,7 +129,7 @@ If `make` is not installed: `sudo apt install make`.
 
 ## Where your data lives
 
-Everything is in the Postgres database: tasks, habits, hours, settings and the Google sign-in. Its files are in `./pgdata`, next to `docker-compose.yml`. That is an ordinary folder on the machine that the container is given access to, not a Docker-managed volume, so `docker compose down`, `down -v`, rebuilding the images and `docker system prune` do not touch it. Deleting the folder itself, or the disk failing, is what would lose it.
+Everything is in the Postgres database: every account's tasks, habits, hours, settings and Google Calendar access. Its files are in `./pgdata`, next to `docker-compose.yml`. That is an ordinary folder on the machine that the container is given access to, not a Docker-managed volume, so `docker compose down`, `down -v`, rebuilding the images and `docker system prune` do not touch it. Deleting the folder itself, or the disk failing, is what would lose it.
 
 To keep the database and the backups somewhere else, set `HOST_PG_DIR` and `HOST_BACKUP_DIR` in `.env` to absolute paths, for example `/srv/dayloop/pgdata` and `/srv/dayloop/backups`. Stop Dayloop and move the existing folders there first; Dayloop starts with an empty database if the folder it is given is empty.
 
@@ -136,7 +139,7 @@ The database has a password, `POSTGRES_PASSWORD`. Nothing outside the Docker net
 
 The `backup` container writes a full dump of the database to `./backups` every 24 hours and keeps the newest 14 (`BACKUP_KEEP` in `.env`). It looks every hour, so a machine that was off catches up when it comes back. In Settings, the owner sees when the last backup ran and has a **Back up now** button. Other people do not see the section.
 
-Each dump is a compressed SQL file named `dayloop-YYYYMMDD-HHMMSS.sql.gz`. It includes your Google sign-in, so the files are readable by root only. `pgdata` and `backups` are both in `.gitignore`.
+Each dump is a compressed SQL file named `dayloop-YYYYMMDD-HHMMSS.sql.gz`. It holds every account's data and Google Calendar access, so the files are readable by root only. `pgdata` and `backups` are both in `.gitignore`.
 
 These dumps protect against a deleted or damaged database. They are on the same disk, so they do not protect against the disk failing; for that, sync `./backups` somewhere else.
 
@@ -177,19 +180,36 @@ It expects the database as the last SQLite release left it. If it reports a miss
 
 To go back: stop the new version and start the previous one again (the commit before this change). It uses `data/`, which the new version never writes to.
 
+## Accounts
+
+Each person has their own account, with their own tasks, habits, hours, settings and calendar. Nobody sees anyone else's, the owner included.
+
+- **Signing in** is with Google only. The same step connects the person's calendar. There are no passwords, and Dayloop sends no email.
+- **Who can join** is up to the owner. In Settings, under **People**, add the address of someone's Google account, then tell them and give them the link. Anyone else who tries is turned away, nothing is saved about them, and Dayloop hands back the access Google just gave it.
+- **The owner** is the account with the `OWNER_EMAIL` address. It needs no invite. The owner can remove a member, which deletes all of that member's data.
+- **Leaving.** A member can delete their own account in Settings. The calendar Dayloop made stays in their Google account for them to delete or keep.
+- **Sessions** last 30 days from when they were last used. Settings lists the browsers you are signed in on, and has **Sign out everywhere**.
+
+A new account starts with the default hours and with the time zone of the browser it first opens in.
+
+### On the public internet
+
+Sign-in is the only gate, so the things around it are kept tight:
+
+- The backend has no published port. The browser talks only to the web app, which holds the session token in a cookie that scripts cannot read (`HttpOnly`, `Secure`, `SameSite=Lax`, `__Host-` prefix) and passes it on to the backend. The backend checks it on every request, and stores only a hash of it.
+- Changes need a header that another website cannot send, as well as the cookie.
+- Sign-in attempts are limited for each visitor, and everything else for each account.
+- Pages are sent with `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Content-Security-Policy: frame-ancestors 'none'` and, over HTTPS, `Strict-Transport-Security`. `robots.txt` asks search engines to stay out.
+
+Google Calendar tokens are stored in the database as they are, not encrypted. They are narrow in what they allow (see [Set up Google sign-in](#set-up-google-sign-in)), but treat the database and its backups as private.
+
 ## Reach it from your phone
 
-Dayloop has no login. Do not expose it to the internet or your LAN; the Compose file binds it to the machine itself, and Tailscale makes it reachable from your own devices only.
+Give Dayloop a domain with HTTPS (see [Deploy with Coolify](#deploy-with-coolify)), open it in Safari, sign in, and use Share > Add to Home Screen.
 
-```sh
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up
-sudo tailscale serve --bg 8787
-```
+`BASE_URL` must be exactly the address people open, `https://` included. Sign-in and its cookies are tied to that one address: Google sends people back to it, and a session made there does not exist anywhere else. So if you used to open Dayloop at a Tailscale address, that address stops being a way in once `BASE_URL` is the domain.
 
-`tailscale serve` prints an address like `https://yourbox.your-tailnet.ts.net`. It needs MagicDNS and HTTPS certificates turned on in the Tailscale admin console. Install Tailscale on the phone, open that address in Safari, and use Share > Add to Home Screen.
-
-Set `BASE_URL` in `.env` to that address, then `docker compose up -d` again.
+A domain means the machine accepts traffic from the internet. A tunnel such as Cloudflare Tunnel does that without opening ports 80 and 443 on your router.
 
 ## Deploy with Coolify
 
@@ -197,34 +217,49 @@ The same `docker-compose.yml` runs under [Coolify](https://coolify.io), which th
 
 1. In Coolify, add a new resource to a project from a **Public Repository**, paste this repository's URL and pick the branch.
 2. Choose **Docker Compose** as the build pack (newer versions call it Build strategy: Compose). Leave Base Directory as `/` and the Compose location as `/docker-compose.yml`.
-3. Leave **Domains** empty for every service. Dayloop has no login, and a domain would route it through Coolify's proxy, which listens on every network interface. The Compose file already publishes port 8787 to the machine itself, which is all Tailscale Serve needs.
+3. Under **Domains**, give the `web` service your domain with `https://`, on port 3000: `https://dayloop.example.com:3000`. Coolify's proxy then serves it with a certificate. Leave the other services without a domain: only `web` is meant to be reached. Do this last when moving an existing install; see [Moving to accounts](#moving-to-accounts).
 4. Under **Environment Variables**, Coolify lists the names from `docker-compose.yml` with their defaults. Set:
 
    | Name | Value |
    | --- | --- |
    | `HOST_PG_DIR` | `/srv/dayloop/pgdata` |
    | `HOST_BACKUP_DIR` | `/srv/dayloop/backups` |
-   | `BASE_URL` | Your Tailscale address, as in the section above |
-   | `OWNER_EMAIL` | Your email address |
+   | `BASE_URL` | The domain, exactly as people open it: `https://dayloop.example.com` |
+   | `OWNER_EMAIL` | The address of your own Google account. Required. |
    | `POSTGRES_PASSWORD` | Letters and digits of your choosing, before the first deploy |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From Google Cloud Console, or leave empty |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From Google Cloud Console. Required. |
 
    The two folders are created on first deploy. Giving them absolute paths keeps the database out of Coolify's own working folder, so deleting the resource in Coolify does not take your data with it. Reading these names needs Coolify 4.7.7 or newer.
 5. Deploy. The resource shows as healthy a few seconds after the containers start.
 
-Coolify cannot be told about new commits by GitHub while the machine is reachable only over Tailscale, so pushing does not deploy by itself. Press **Redeploy** in Coolify after a push.
+Press **Redeploy** in Coolify after a push, or set up its GitHub webhook now that the machine has a public address.
+
+The backend limits sign-in attempts by the visitor's address. It gets that address from the web app, which reads the last entry of the `X-Forwarded-For` header that Coolify's proxy writes. Behind a tunnel or another proxy in front of Coolify's, that entry is the tunnel's address unless Coolify's proxy is told to trust it, and all visitors then share one limit of 30 sign-in attempts in 10 minutes.
 
 If this resource ran the SQLite version, `HOST_DATA_DIR` is no longer used. Keep the folder it pointed at until you have followed [Moving from the SQLite version](#moving-from-the-sqlite-version), where `data/` is that folder. Old `.db` backups in `HOST_BACKUP_DIR` are left alone; the new dumps are written beside them.
 
-## Connect Google Calendar
+## Set up Google sign-in
 
-One-time setup in [Google Cloud Console](https://console.cloud.google.com/):
+One-time setup in [Google Cloud Console](https://console.cloud.google.com/). The same OAuth client signs people in and reaches their calendars.
 
 1. Create a project and enable the **Google Calendar API**.
-2. Under Google Auth Platform, set the app name, choose audience **External**, and **publish the app** (status "In production"). In Testing status Google expires the sign-in every 7 days. No verification is needed for your own use; you will click through an "unverified app" warning once.
-3. Create an OAuth client of type **Web application**. Add the redirect URI shown in Dayloop's Settings tab: `BASE_URL` followed by `/oauth/callback`.
-4. Put the client ID and secret in `.env` and run `docker compose up -d`.
-5. In Dayloop, open Settings and choose **Connect Google Calendar**. Sign in as the account whose calendar you use.
+2. Under Google Auth Platform, set the app name, choose audience **External**, add your domain under **Authorized domains**, and **publish the app** (status "In production"). In Testing status Google expires calendar access every 7 days and only lets listed test users in.
+3. Create an OAuth client of type **Web application**. Add the redirect URI: `BASE_URL` followed by `/oauth/callback`, for example `https://dayloop.example.com/oauth/callback`.
+4. Put the client ID and secret in `.env` (or Coolify's Environment Variables) and start Dayloop.
+5. Open Dayloop and choose **Continue with Google**. Sign in as the account named in `OWNER_EMAIL`.
+
+On the **Data Access** page, check how Google classes the three calendar scopes. An app that is published but not verified shows people an "unverified app" warning to click through, and Google caps how many people can use it. That is fine for a handful of friends and family. Google's verification is the step to take if it grows.
+
+Google lets people untick what an app may do. Someone who unticks the calendar boxes is still signed in, and Settings shows **Calendar not connected** with a button to connect it. **Disconnect** in Settings stops Dayloop using the calendar and keeps the account; signing in again does not quietly reconnect it.
+
+### Moving to accounts
+
+For an install from before accounts, where the app opened without signing in. Do these in order:
+
+1. Do the Google Cloud steps above for the new address, and set `BASE_URL`, `OWNER_EMAIL`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `OWNER_EMAIL` must be the Google account you will sign in with. Deploy. Dayloop now demands sign-in.
+2. Sign in with that Google account. You land on your existing tasks, habits, hours and calendar connection. If you land on an empty Dayloop instead, or are turned away, `OWNER_EMAIL` does not match the account you signed in with: fix it and restart before going further.
+3. Add other people's addresses in Settings, under **People**.
+4. Only then point the public domain at it.
 
 Dayloop then creates a calendar called "Dayloop" for its blocks. On an iPhone it shows up in Apple Calendar under that Gmail account. If it does not, tick it at https://calendar.google.com/calendar/syncselect.
 
@@ -265,11 +300,14 @@ The repository holds two apps, each with its own `package.json` and lockfile. Th
 | `backend/src/scheduler/` | The planning algorithm. Pure function, no I/O. |
 | `backend/src/plan/` | The loop: sweep missed blocks, plan, save, sync |
 | `backend/src/habits/` | Turns habits into per-day and per-week task rows; progress |
-| `backend/src/google/` | Sign-in, busy time, calendar events |
+| `backend/src/auth/` | Google sign-in and sessions |
+| `backend/src/invites/`, `backend/src/users/` | The invite list, and accounts |
+| `backend/src/google/` | The calls to Google: sign-in (`oauth.ts`), busy time, calendar events |
 | `backend/src/state/` | `GET /state`, the one answer the app draws everything from |
 | `backend/scripts/` | The one-time import from SQLite |
 | `web/` | Next.js 16 and React 19. The app, and the `/api/*` route that passes calls on to the backend. |
-| `web/src/app/` | One page per tab, the stylesheet, and the route handlers |
+| `web/src/app/` | The pages, in two groups: `(app)` for the tabs, behind sign-in, and `(auth)` for the signed-out pages. Also the stylesheet and the route handlers. |
+| `web/src/proxy.ts` | Sends signed-out page requests to `/signin` (Next 16's name for middleware) |
 | `web/src/components/` | The pieces of each tab, and the shared ones in `ui/` |
 | `web/src/lib/` | The API client, and the pure helpers (formatting, the week chart's layout, wording) |
 
@@ -283,9 +321,13 @@ make test-integration   # backend tests against a throwaway Postgres (needs only
 
 In each app, `npm run lint` and `npm run build` are the other two checks; CI runs all of them.
 
+Signing in during development needs a Google OAuth client too: set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `OWNER_EMAIL` in a `.env` next to `docker-compose.dev.yml`, add `http://localhost:3000/oauth/callback` to the client's redirect URIs, and copy `web/.env.example` to `web/.env.local`.
+
 Things worth knowing before changing the backend:
 
-- **Every row belongs to a user.** There is one user today, the owner, and no sign-in. Every service method takes the user id first and every query filters on it, including look-ups by id. `requireUser` in `backend/src/utils/express.ts` is the one place that decides whose data a request works on, and so the one place that changes when sign-in arrives. Each service has a test that a second user can neither see nor change the first one's data.
+- **Every row belongs to a user.** Every service method takes the user id first and every query filters on it, including look-ups by id. Each service has a test that a second user can neither see nor change the first one's data.
+- **One gate.** `requireUser` in `backend/src/utils/express.ts` turns the session token into `req.userId`. It is mounted once, in `backend/src/services/router.ts`, in front of every router but the two sign-in routes, so a new router is behind it without doing anything. A test walks every registered route without a session and expects 401.
+- **Sign-in is tested against a fake Google** (`FakeGoogle` in `backend/src/__tests__/helpers.ts`), which stands in for the `GoogleOAuth` interface in `backend/src/google/oauth.ts`.
 - **A change replans.** Every route that changes something answers with the full state, the same body as `GET /state`. The `change` helper in `backend/src/state/change.ts` does this.
 - **One change at a time for each user.** The planning step is one database transaction, and changes and plans for the same user take turns (`backend/src/utils/lock.ts`). Tests pass the time in; nothing in a test reads the real clock.
 - **Schema changes** go through Prisma: edit `backend/prisma/schema.prisma`, then `npm run migrate -- --name what_changed` against the development database. Commit the migration it writes. It is applied on the next start.
@@ -296,6 +338,7 @@ Things worth knowing before changing the backend:
 Tested, on the machine this was built on:
 
 - Both apps lint and build. The backend's unit tests and its database tests pass, the latter in the same Docker Compose setup CI uses. The web app's unit tests pass.
+- Accounts: the sign-in rules against a fake Google; every route refusing a request without a session; two accounts unable to reach each other's data over the API; owner-only routes; deleting an account. The built web app and the backend were run together and driven with `curl`: the redirect to `/signin`, the cookies, the response headers, sign-out, and the addresses of the Google step.
 - The scheduling tests from the SQLite version were all carried over and pass against Postgres.
 - The old and the new app were given the same tasks, habits and hours through their APIs and planned at the same moment. They produced the same plan, and every tab rendered the same in WebKit at iPhone size and in desktop Chromium, pixel for pixel, apart from the time of the last backup.
 - The sheets, tag and block pickers, date and time fields, the Hours draft and the Settings form were driven in both browsers.
@@ -305,6 +348,8 @@ Tested, on the machine this was built on:
 Not tested:
 
 - A real iPhone. WebKit on Linux is the closest that could be run.
-- Google Calendar against a live account. The sign-in addresses were checked up to the redirect to Google, and the code that talks to Google is the SQLite version's, moved to keep its state for each user.
+- Google against a live account: a real sign-in, the consent screen, an account that is not invited, and calendar access for a second person. The sign-in addresses were checked up to the redirect to Google.
+- Signing in from the iPhone home-screen app, and whether it stays signed in across closes.
+- How the visitor's address arrives through Coolify's proxy, which the sign-in limit depends on.
 - A deploy through Coolify itself. The Coolify steps follow its documentation and the previous setup.
 - GitHub Actions. The workflow runs the same commands that were run by hand.

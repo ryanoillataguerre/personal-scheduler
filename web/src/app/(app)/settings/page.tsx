@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, FormEvent } from "react";
+import { AccountCard } from "@/components/settings/AccountCard";
 import { BackupsCard } from "@/components/settings/BackupsCard";
+import { InvitesCard } from "@/components/settings/InvitesCard";
 import { GoogleCard } from "@/components/settings/GoogleCard";
 import {
   PlanningCard,
@@ -71,7 +73,7 @@ export default function SettingsPage() {
 
   const disconnect = () => {
     const sure = confirm(
-      "Disconnect Google Calendar? Events already on the calendar stay there."
+      "Disconnect Google Calendar? Events already on the calendar stay there, and you stay signed in."
     );
     if (sure) void act(() => api.google.disconnect(), "Disconnected");
   };
@@ -106,6 +108,8 @@ export default function SettingsPage() {
           Replan now
         </button>
       </p>
+      <AccountCard state={S} />
+      {S.me.isOwner && <InvitesCard state={S} />}
       {S.backup && (
         <BackupsCard
           backup={S.backup}

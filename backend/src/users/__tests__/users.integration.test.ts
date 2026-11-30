@@ -41,6 +41,75 @@ test('the owner is the user with the OWNER_EMAIL address, whoever came first', a
   assert.equal(await users.isOwner(earlier), false);
 });
 
+test('an owner from before there was sign-in takes the OWNER_EMAIL address', async () => {
+  // Run on a transaction that is rolled back, with every other user out of
+  // the way, so this user is the earliest one, as at cutover.
+  const email = `owner-${randomUUID()}@example.com`;
+  process.env.OWNER_EMAIL = email;
+  class RolledBack extends Error {}
+  await assert.rejects(
+    dbClient.$transaction(async (tx) => {
+      await tx.user.deleteMany({});
+      const inTx = new UsersService(tx);
+      // A new database has no owner, and looking for one does not make one.
+      assert.equal(await inTx.ensureOwner(), null);
+      assert.equal(await tx.user.count(), 0);
+
+      const legacy = await inTx.create({ zone: ZONE });
+      assert.equal(legacy.email, null);
+      assert.equal(await inTx.ensureOwner(), legacy.id);
+      const claimed = await tx.user.findUniqueOrThrow({
+        where: { id: legacy.id },
+      });
+      assert.equal(claimed.email, email);
+      assert.equal(claimed.googleSub, null); // attached when they sign in
+
+      // An old or mistyped address is replaced too, once OWNER_EMAIL is right.
+      const corrected = `owner-${randomUUID()}@example.com`;
+      process.env.OWNER_EMAIL = corrected;
+      assert.equal(await inTx.ensureOwner(), legacy.id);
+      assert.equal(
+        (await tx.user.findUniqueOrThrow({ where: { id: legacy.id } })).email,
+        corrected
+      );
+
+      // But an account that has signed in keeps its address, whatever
+      // OWNER_EMAIL says: it belongs to its Google id.
+      await tx.user.update({
+        where: { id: legacy.id },
+        data: { googleSub: 'sub-legacy' },
+      });
+      process.env.OWNER_EMAIL = `other-${randomUUID()}@example.com`;
+      assert.equal(await inTx.ensureOwner(), legacy.id);
+      assert.equal(
+        (await tx.user.findUniqueOrThrow({ where: { id: legacy.id } })).email,
+        corrected
+      );
+      throw new RolledBack();
+    }),
+    RolledBack
+  );
+});
+
+test('with no owner yet, nobody is the owner, and that is looked up again', async () => {
+  const email = `owner-${randomUUID()}@example.com`;
+  const someone = await makeUser();
+  class RolledBack extends Error {}
+  await assert.rejects(
+    dbClient.$transaction(async (tx) => {
+      await tx.user.deleteMany({});
+      const inTx = new UsersService(tx);
+      UsersService.forgetOwner();
+      assert.equal(await inTx.ownerId(), null);
+      assert.equal(await inTx.isOwner(someone), false);
+      const owner = await inTx.create({ email, zone: ZONE });
+      assert.equal(await inTx.ownerId(), owner.id);
+      throw new RolledBack();
+    }),
+    RolledBack
+  );
+});
+
 test('the background planner visits only users with something to plan', async () => {
   const idle = await makeUser();
   const busy = await makeUser();

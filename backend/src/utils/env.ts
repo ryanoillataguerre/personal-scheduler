@@ -54,7 +54,10 @@ export const config = {
   get calendarName(): string {
     return process.env.CALENDAR_NAME || 'Dayloop';
   },
-  /** Email of the person who runs this server. See UsersService.ensureOwner. */
+  /**
+   * Email of the person who runs this server. This address may always sign
+   * in, without an invite. See UsersService.ensureOwner.
+   */
   get ownerEmail(): string | null {
     return process.env.OWNER_EMAIL?.trim().toLowerCase() || null;
   },
@@ -67,3 +70,16 @@ export const config = {
     return Math.max(1, Number(process.env.BACKUP_KEEP || 14));
   },
 };
+
+/**
+ * The settings sign-in cannot work without, that are not set. Production
+ * refuses to start while any is missing: nobody could ever sign in.
+ */
+export const missingForSignIn = (): string[] =>
+  [
+    ['OWNER_EMAIL', config.ownerEmail],
+    ['GOOGLE_CLIENT_ID', config.googleClientId],
+    ['GOOGLE_CLIENT_SECRET', config.googleClientSecret],
+  ]
+    .filter(([, value]) => !value)
+    .map(([name]) => name as string);

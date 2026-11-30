@@ -1,11 +1,6 @@
 import { Router } from 'express';
 import { change } from '../state/change.js';
-import {
-  errorPassthrough,
-  idParam,
-  requireUser,
-  validId,
-} from '../utils/express.js';
+import { errorPassthrough, idParam, validId } from '../utils/express.js';
 import TasksService from './service.js';
 
 /**
@@ -19,8 +14,6 @@ import TasksService from './service.js';
  * POST   /tasks/:id/reopen
  */
 const router = Router();
-
-router.use(errorPassthrough(requireUser));
 
 router.post(
   '/',

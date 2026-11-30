@@ -10,7 +10,7 @@ export function Unreachable() {
     <div className="empty">
       <h1>Can&apos;t reach Dayloop</h1>
       <p>
-        {`${loadError} Check that the server is running and that this phone is on Tailscale.`}
+        {`${loadError} Check your connection, then try again.`}
       </p>
     </div>
   );

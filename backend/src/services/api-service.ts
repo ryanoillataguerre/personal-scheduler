@@ -1,7 +1,14 @@
-import { Environment, config, getEnv } from '../utils/env.js';
+import {
+  Environment,
+  config,
+  getEnv,
+  isProduction,
+  missingForSignIn,
+} from '../utils/env.js';
 import server from './server.js';
 import logger from '../utils/logger.js';
 import dbClient from '../utils/prisma.js';
+import AuthService from '../auth/service.js';
 import PlanService from '../plan/service.js';
 import UsersService from '../users/service.js';
 
@@ -65,7 +72,17 @@ process.on('unhandledRejection', (reason) => {
   try {
     logger.info('Initializing api service...');
 
-    // Until there is sign-in, every request is this one user's.
+    const missing = missingForSignIn();
+    if (missing.length && isProduction()) {
+      throw new Error(
+        `Set ${missing.join(', ')} and start again. Without ${
+          missing.length > 1 ? 'them' : 'it'
+        } nobody can sign in.`
+      );
+    }
+
+    // An owner from before there was sign-in takes the OWNER_EMAIL address,
+    // so that signing in with it lands on their data.
     await new UsersService().ensureOwner();
 
     // Start REST API
@@ -75,10 +92,16 @@ process.on('unhandledRejection', (reason) => {
     });
 
     // The heartbeat: pick up new calendar events and sweep missed blocks, for
-    // every user who has something planned. Once now, then on every tick.
+    // every user who has something planned. Sessions that have ended are
+    // cleared out on the way. Once now, then on every tick.
     const plan = new PlanService();
-    const tick = () =>
-      plan.replanAll().catch((e) => logger.error('Replan failed:', e));
+    const auth = new AuthService();
+    const tick = async () => {
+      await auth
+        .deleteExpired()
+        .catch((e) => logger.error('Clearing ended sessions failed:', e));
+      await plan.replanAll().catch((e) => logger.error('Replan failed:', e));
+    };
     void tick();
     ticker = setInterval(tick, config.tickMin * 60_000);
   } catch (error) {

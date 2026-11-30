@@ -9,6 +9,11 @@ import { asRecord, int } from '../utils/validation.js';
 export interface Settings {
   /** IANA time zone your work hours are written in. */
   zone: string;
+  /**
+   * False while the zone is still the server's guess, as it is for a new
+   * account. The app then sends the browser's zone once. Saving a zone sets it.
+   */
+  zoneConfirmed: boolean;
   /** Minutes after a block ends before an unmarked block counts as missed. */
   graceMin: number;
   /** How many days ahead to plan. */
@@ -25,6 +30,7 @@ export interface Settings {
 
 export const toSettings = (row: UserSettings): Settings => ({
   zone: row.zone,
+  zoneConfirmed: row.zoneConfirmed,
   graceMin: row.graceMin,
   horizonDays: row.horizonDays,
   bufferMin: row.bufferMin,
@@ -64,6 +70,7 @@ class SettingsService {
     }
     const next: Settings = {
       zone,
+      zoneConfirmed: cur.zoneConfirmed || b.zone !== undefined,
       graceMin: int(b.graceMin ?? cur.graceMin, 'Grace period', 0, 720),
       horizonDays: int(b.horizonDays ?? cur.horizonDays, 'Days ahead', 1, 60),
       bufferMin: int(

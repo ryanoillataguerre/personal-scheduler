@@ -2,9 +2,13 @@ import { after, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
-import { cleanUp, makeUser } from '../../__tests__/helpers.js';
+import { cleanUp, makeUser, signIn } from '../../__tests__/helpers.js';
 import UsersService from '../../users/service.js';
-import { BadRequestError, ForbiddenError } from '../errors/index.js';
+import {
+  BadRequestError,
+  ForbiddenError,
+  UnauthorizedError,
+} from '../errors/index.js';
 import {
   errorHandler,
   requireDayloopHeader,
@@ -14,13 +18,20 @@ import {
 
 const before = process.env.OWNER_EMAIL;
 const noop: NextFunction = () => {};
-const request = (o: { method?: string; header?: string; userId?: string }) =>
+const request = (o: {
+  method?: string;
+  header?: string;
+  userId?: string;
+  authorization?: string;
+}) =>
   ({
     method: o.method ?? 'GET',
     path: '/tasks',
     userId: o.userId,
     get: (name: string) =>
-      name.toLowerCase() === 'x-dayloop' ? o.header : undefined,
+      ({ 'x-dayloop': o.header, authorization: o.authorization })[
+        name.toLowerCase()
+      ],
   }) as unknown as Request;
 /** A response that records what it was told to send. */
 const response = () => {
@@ -66,17 +77,40 @@ test('changes need the X-Dayloop header; reading does not', () => {
   );
 });
 
-test("every request is the owner's for now, and only the owner passes the owner check", async () => {
+test('a request is whoever its session says, and nobody without one', async () => {
+  const mine = await makeUser();
+  const theirs = await makeUser();
+  const { Authorization } = await signIn(mine);
+  await signIn(theirs);
+  const { res } = response();
+
+  const req = request({ authorization: Authorization });
+  let passed = false;
+  await requireUser(req, res, () => {
+    passed = true;
+  });
+  assert.equal(passed, true);
+  assert.equal(req.userId, mine);
+  assert.equal(typeof req.sessionId, 'string');
+
+  for (const authorization of [undefined, 'Bearer nope', 'nope']) {
+    const anon = request({ authorization });
+    await assert.rejects(
+      requireUser(anon, res, noop),
+      (e: Error) =>
+        e instanceof UnauthorizedError && e.message === 'Sign in to continue.'
+    );
+    assert.equal(anon.userId, undefined);
+  }
+});
+
+test('only the owner passes the owner check', async () => {
   const email = `owner-${randomUUID()}@example.com`;
   const owner = await makeUser(undefined, email);
   const friend = await makeUser();
   process.env.OWNER_EMAIL = email;
   UsersService.forgetOwner();
   const { res } = response();
-
-  const req = request({});
-  await requireUser(req, res, noop);
-  assert.equal(req.userId, owner);
 
   let passed = false;
   await requireOwner(request({ userId: owner }), res, () => {
