@@ -8,6 +8,7 @@ import { habitDays } from '../habits/periods.js';
 import HabitsService from '../habits/service.js';
 import { expandWindows, Hours, upgradeHours } from '../hours/hours.js';
 import {
+  gapEnd,
   schedule,
   type Interval,
   type SchedTask,
@@ -230,7 +231,7 @@ class PlanService {
           ...busy,
           ...pinned.map((b) => ({
             start: b.start.getTime(),
-            end: b.end.getTime() + s.bufferMin * MIN,
+            end: gapEnd(b.end.getTime(), s.bufferMin * MIN, windows),
           })),
         ];
         const result = schedule({

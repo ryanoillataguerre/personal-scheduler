@@ -201,6 +201,27 @@ export function chunkFor(
   return chunk;
 }
 
+/**
+ * Where the gap kept after a block ends. A gap is a break inside a stretch
+ * of hours, so it stops at the next edge of one: where the stretch the block
+ * is in ends, or where another begins. Without that, a block that runs to the
+ * end of one stretch would take the first minutes of the next, and a
+ * half-hour stretch could no longer hold its half-hour habit.
+ */
+export function gapEnd(
+  end: number,
+  buffer: number,
+  windows: Pick<Window, 'start' | 'end'>[]
+): number {
+  let stop = end + buffer;
+  for (const w of windows) {
+    for (const edge of [w.start, w.end]) {
+      if (edge >= end && edge < stop) stop = edge;
+    }
+  }
+  return stop;
+}
+
 export function schedule(input: ScheduleInput): ScheduleResult {
   const gran = Math.max(1, input.granularityMin ?? 5) * MIN;
   const buffer = Math.max(0, input.bufferMin ?? 0) * MIN;
@@ -299,8 +320,9 @@ export function schedule(input: ScheduleInput): ScheduleResult {
           blocks.push({ taskId: task.id, start, end });
           remaining -= chunk;
           used[day] = (used[day] ?? 0) + chunk;
-          taken.push({ start, end: end + buffer });
-          carve(slots, { start, end: end + buffer });
+          const gap = { start, end: gapEnd(end, buffer, input.windows) };
+          taken.push(gap);
+          carve(slots, gap);
         }
       }
 
@@ -322,7 +344,7 @@ export function schedule(input: ScheduleInput): ScheduleResult {
         blocks.push({ taskId: task.id, start, end });
         remaining -= chunk;
         used[day] = (used[day] ?? 0) + chunk;
-        taken.push({ start, end: end + buffer });
+        taken.push({ start, end: gapEnd(end, buffer, input.windows) });
         // Keep whatever is left of the slot on either side of the new block.
         const after = {
           start: Math.min(slot.end, end + buffer),
