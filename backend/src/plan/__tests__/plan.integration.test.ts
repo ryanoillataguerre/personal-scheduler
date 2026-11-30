@@ -317,3 +317,37 @@ test('replans for one user run one at a time, and callers that arrive mid-run sh
   assert.notEqual(later, second);
   await later;
 });
+
+test('the plan leaves the free time of a block of hours alone, and logged time there is untouched', async () => {
+  // Monday morning keeps its first hour free, Monday evening its last.
+  const hours: Hours = {
+    ...HOURS,
+    weekly: {
+      ...HOURS.weekly,
+      '1': [
+        { start: '09:00', end: '12:00', name: null, freeMin: 60 },
+        { start: '19:00', end: '21:00', name: null, freeMin: 60 },
+      ],
+    },
+  };
+  const userId = await makeUser(hours);
+  const now = at('2026-12-07T08:00');
+  const a = await addTask(userId, 'A', 240, 30);
+  await plan.planNow(userId, now, []);
+  assert.deepEqual(await blocks(userId), [
+    `${a}:Mon 10:00-12:00:planned`,
+    `${a}:Mon 19:00-20:00:planned`,
+    `${a}:Tue 09:00-10:00:planned`,
+  ]);
+
+  // Half an hour logged at 09:30, inside the free hour: it stays as it is,
+  // and the plan still starts at 10:00.
+  await tasks.log(userId, a, { minutes: 30 }, at('2026-12-07T09:30'));
+  await plan.planNow(userId, at('2026-12-07T09:30'), []);
+  assert.deepEqual(await blocks(userId), [
+    `${a}:Mon 09:00-09:30:done`,
+    `${a}:Mon 10:00-12:00:planned`,
+    `${a}:Mon 19:00-20:00:planned`,
+    `${a}:Tue 09:00-09:30:planned`,
+  ]);
+});

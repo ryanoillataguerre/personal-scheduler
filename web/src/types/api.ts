@@ -12,6 +12,8 @@ export interface HourRange {
   name?: string | null;
   /** Reserved for work that picks its name. Only meaningful on a named block. */
   strict?: boolean;
+  /** Minutes of the block kept free: nothing is planned into them. Absent for none. */
+  freeMin?: number;
 }
 
 export interface Hours {

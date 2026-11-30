@@ -47,6 +47,10 @@ export interface Window {
   strict?: boolean;
   /** Local calendar date of the window ("YYYY-MM-DD"). Needed only for per-day caps. */
   day?: string;
+  /** Minutes of the window to keep free: nothing is planned into them. */
+  freeMin?: number;
+  /** Which end of the window the free time is kept at. The start unless said otherwise. */
+  freeAt?: 'start' | 'end';
 }
 
 export interface Interval {
@@ -133,6 +137,33 @@ export function subtract(base: Interval, cuts: Interval[]): Interval[] {
 }
 
 /**
+ * The parts of a window that work may be planned into: what is left once busy
+ * time is taken out and the window's free time is set aside. The free time is
+ * taken from the window's open time, working in from the end it is kept at, so
+ * a calendar event there pushes it further in instead of counting as free.
+ * It is measured over the whole window, not from now, so it stays put as the
+ * day goes on. Work already done in the window has no say in it.
+ */
+export function plannable(w: Window, busy: Interval[]): Interval[] {
+  const open = subtract({ start: w.start, end: w.end }, busy).sort(
+    (a, b) => a.start - b.start
+  );
+  let keep = Math.max(0, w.freeMin ?? 0) * MIN;
+  if (!keep) return open;
+  const fromEnd = w.freeAt === 'end';
+  const out: Interval[] = [];
+  for (const p of fromEnd ? open.reverse() : open) {
+    const take = Math.min(keep, p.end - p.start);
+    keep -= take;
+    const rest = fromEnd
+      ? { start: p.start, end: p.end - take }
+      : { start: p.start + take, end: p.end };
+    if (rest.end > rest.start) out.push(rest);
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/**
  * A task that lists blocks fits only windows whose name is on its list. A
  * task that lists none fits any window except a strict one, which is reserved
  * for tasks that name it.
@@ -179,14 +210,14 @@ export function schedule(input: ScheduleInput): ScheduleResult {
   const horizonEnd = input.windows.reduce((end, w) => Math.max(end, w.end), 0);
   const tasks = input.tasks.filter((t) => t.remainingMin > 0);
 
-  // Free slots: windows minus busy time, clipped to the future, edges rounded.
+  // Free slots: windows minus busy time and the time each keeps free, clipped
+  // to the future, edges rounded.
   const freeSlots = (): Window[] => {
     const slots: Window[] = [];
     for (const w of [...input.windows].sort((a, b) => a.start - b.start)) {
-      const clipped = { start: Math.max(w.start, from), end: w.end };
-      if (clipped.end <= clipped.start) continue;
-      for (const p of subtract(clipped, input.busy)) {
-        const start = ceilTo(p.start, gran);
+      if (w.end <= from) continue;
+      for (const p of plannable(w, input.busy)) {
+        const start = ceilTo(Math.max(p.start, from), gran);
         const end = floorTo(p.end, gran);
         if (end > start)
           slots.push({

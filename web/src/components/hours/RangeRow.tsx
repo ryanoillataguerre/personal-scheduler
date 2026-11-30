@@ -2,10 +2,21 @@
 
 import { useState } from "react";
 import { TimeSelect } from "@/components/ui/TimeSelect";
-import { withName, withStart } from "@/lib/hours";
+import { dur } from "@/lib/format";
+import {
+  freeAtStart,
+  freeChoices,
+  withEnd,
+  withFree,
+  withName,
+  withStart,
+} from "@/lib/hours";
 import type { HourRange } from "@/types/api";
 
-/** One stretch of hours on a day: from, until, an optional name, and whether it is reserved. */
+/**
+ * One stretch of hours on a day: from, until, an optional name, whether it is
+ * reserved, and how much of it to keep free of planned work.
+ */
 export function RangeRow({
   range: r,
   onChange,
@@ -33,7 +44,7 @@ export function RangeRow({
       />
       <TimeSelect
         value={r.end}
-        onChange={(end) => onChange({ ...r, end })}
+        onChange={(end) => onChange(withEnd(r, end))}
         label="Until"
         end
       />
@@ -69,6 +80,25 @@ export function RangeRow({
           {`Only for work that picks ${r.name}`}
         </label>
       )}
+      <label className="keepfree">
+        Keep free
+        <select
+          value={r.freeMin ?? 0}
+          onChange={(e) => onChange(withFree(r, Number(e.target.value)))}
+        >
+          <option value={0}>Nothing</option>
+          {freeChoices(r).map((m) => (
+            <option key={m} value={m}>
+              {dur(m)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {r.freeMin ? (
+        <p className="keepnote muted small">
+          {`Nothing is planned in the ${freeAtStart(r) ? "first" : "last"} ${dur(r.freeMin)}.`}
+        </p>
+      ) : null}
     </div>
   );
 }
