@@ -9,6 +9,7 @@ import {
   LOG_AMOUNTS,
   LOG_MAX_MIN,
   loggedBlock,
+  logRest,
   logStanding,
   logTitle,
   logWhole,
@@ -34,6 +35,7 @@ export function LogSheet({
   const [busy, setBusy] = useState(false);
   const title = logTitle(target);
   const whole = logWhole(target);
+  const rest = logRest(target);
 
   const log = async (minutes: number) => {
     setBusy(true);
@@ -111,6 +113,16 @@ export function LogSheet({
           Log
         </button>
       </div>
+      {rest && (
+        <button
+          className="link logrest"
+          type="button"
+          disabled={busy}
+          onClick={() => void log(rest.minutes)}
+        >
+          {rest.label}
+        </button>
+      )}
       <p className="hint">
         It counts as just finished and shows on your plan as done. Whatever is
         left is planned again around it.

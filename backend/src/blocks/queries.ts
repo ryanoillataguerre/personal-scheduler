@@ -26,6 +26,45 @@ export async function removeBlocks(
   });
 }
 
+/**
+ * Keep a record of planned blocks that were missed or skipped, before they
+ * are taken off the plan. Call it ahead of removeBlocks, in the same
+ * transaction.
+ */
+export async function recordOutcomes(
+  db: Db,
+  userId: string,
+  blocks: Pick<Block, 'taskId' | 'start' | 'end'>[],
+  kind: 'Missed' | 'Skipped',
+  now: number
+): Promise<void> {
+  if (!blocks.length) return;
+  const tasks = await db.task.findMany({
+    where: { userId, id: { in: [...new Set(blocks.map((b) => b.taskId))] } },
+    select: { id: true, title: true, tags: true, habitId: true },
+  });
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  await db.blockOutcome.createMany({
+    data: blocks.flatMap((b) => {
+      const task = byId.get(b.taskId);
+      if (!task) return [];
+      return [
+        {
+          userId,
+          taskId: task.id,
+          habitId: task.habitId,
+          title: task.title,
+          tags: task.tags,
+          kind,
+          start: b.start,
+          end: b.end,
+          at: new Date(now),
+        },
+      ];
+    }),
+  });
+}
+
 /** removeBlocks for every one of the user's blocks that matches `where`. */
 export async function removeBlocksWhere(
   db: Db,

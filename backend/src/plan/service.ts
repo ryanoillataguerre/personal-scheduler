@@ -2,7 +2,7 @@
 // now, save it, and push the difference to Google Calendar.
 import { Block, Habit, Task } from '@prisma/client';
 import { DateTime } from 'luxon';
-import { removeBlocks } from '../blocks/queries.js';
+import { recordOutcomes, removeBlocks } from '../blocks/queries.js';
 import GoogleService from '../google/service.js';
 import { habitDays } from '../habits/periods.js';
 import HabitsService from '../habits/service.js';
@@ -59,6 +59,38 @@ interface Turn {
 }
 const turns = new Map<string, Turn>();
 
+// Calendar syncs also run one at a time for each user, so two of them never
+// create the same event twice. One asked for while another is running makes
+// that one go round again when it finishes.
+interface Sync {
+  again: boolean;
+  done: Promise<void>;
+}
+const syncs = new Map<string, Sync>();
+
+function syncCalendar(userId: string, google: GoogleService): Promise<void> {
+  const current = syncs.get(userId);
+  if (current) {
+    current.again = true;
+    return current.done;
+  }
+  const mine: Sync = { again: false, done: Promise.resolve() };
+  mine.done = (async () => {
+    try {
+      do {
+        mine.again = false;
+        await google.syncEvents(userId);
+      } while (mine.again);
+    } finally {
+      // In the same step as the last check of `again`, so a request that
+      // arrives next starts a sync of its own.
+      syncs.delete(userId);
+    }
+  })();
+  syncs.set(userId, mine);
+  return mine.done;
+}
+
 class PlanService {
   constructor(private db: Db = dbClient) {}
 
@@ -90,8 +122,8 @@ class PlanService {
         let lastMissed = prev.lastMissed;
 
         // 1. A block that ended, plus the grace period, without being marked done
-        //    was missed. Remove it; its minutes go back to the task automatically
-        //    because only done blocks count as progress.
+        //    was missed. Record that and remove it; its minutes go back to the
+        //    task automatically because only done blocks count as progress.
         const missed = await tx.block.findMany({
           where: {
             userId,
@@ -109,6 +141,7 @@ class PlanService {
             data: { missedCount: { increment: count } },
           });
         }
+        await recordOutcomes(tx, userId, missed, 'Missed', now);
         await removeBlocks(tx, userId, missed);
         if (missed.length) lastMissed = { at: now, count: missed.length };
 
@@ -255,7 +288,10 @@ class PlanService {
     );
   }
 
-  private async replanOnce(userId: string): Promise<PlanInfo> {
+  private async replanOnce(
+    userId: string,
+    syncInBackground: boolean
+  ): Promise<PlanInfo> {
     const google = new GoogleService(this.db);
     const now = Date.now();
     const s = await new SettingsService(this.db).get(userId);
@@ -267,17 +303,32 @@ class PlanService {
     const info = await withUserLock(userId, () =>
       this.planNow(userId, Date.now(), busy)
     );
-    await google.syncEvents(userId);
+    const synced = syncCalendar(userId, google);
+    if (syncInBackground) {
+      // syncEvents keeps its own failures for the app to show. This is for
+      // anything else, so that it is logged and not left unhandled.
+      synced.catch((e) => logger.error('Calendar sync failed:', e));
+    } else {
+      await synced;
+    }
     return info;
   }
 
-  /** Fetch busy time, rebuild this user's plan and sync it to their calendar. */
-  replan(userId: string): Promise<PlanInfo> {
+  /**
+   * Fetch busy time, rebuild this user's plan and sync it to their calendar.
+   *
+   * With `syncInBackground` the answer comes as soon as the plan is saved and
+   * the calendar catches up afterwards: writing events to Google takes a call
+   * each, and someone who has just tapped Done should not wait for them.
+   * Blocks stay flagged until they are synced, so a sync that is cut short is
+   * picked up by the next one.
+   */
+  replan(userId: string, syncInBackground = false): Promise<PlanInfo> {
     let turn = turns.get(userId);
     if (!turn) turns.set(userId, (turn = { running: null, queued: null }));
     const mine = turn;
     if (!mine.running) {
-      const running = this.replanOnce(userId).finally(() => {
+      const running = this.replanOnce(userId, syncInBackground).finally(() => {
         mine.running = null;
         if (!mine.queued && turns.get(userId) === mine) turns.delete(userId);
       });
@@ -289,7 +340,7 @@ class PlanService {
         .catch(() => undefined)
         .then(() => {
           mine.queued = null;
-          return this.replan(userId);
+          return this.replan(userId, syncInBackground);
         });
     }
     return mine.queued;

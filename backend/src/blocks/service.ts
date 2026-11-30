@@ -3,7 +3,7 @@ import { GRANULARITY_MIN } from '../plan/types.js';
 import TasksService from '../tasks/service.js';
 import { BadRequestError } from '../utils/errors/index.js';
 import dbClient, { Db, withTx } from '../utils/prisma.js';
-import { removeBlocks } from './queries.js';
+import { recordOutcomes, removeBlocks } from './queries.js';
 
 const MIN = 60_000;
 
@@ -66,13 +66,14 @@ class BlocksService {
    * is held until the skipped block would have ended, so it is not simply put
    * straight back into the same slot.
    */
-  async skip(userId: string, id: string): Promise<void> {
+  async skip(userId: string, id: string, now = Date.now()): Promise<void> {
     const b = await this.planned(userId, id);
     await withTx(this.db, async (tx) => {
       await tx.task.update({
         where: { id: b.taskId, userId },
         data: { missedCount: { increment: 1 }, notBefore: b.end },
       });
+      await recordOutcomes(tx, userId, [b], 'Skipped', now);
       await removeBlocks(tx, userId, [b]);
     });
   }

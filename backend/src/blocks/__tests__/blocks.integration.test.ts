@@ -46,9 +46,31 @@ test('"Not now" holds the task until the skipped block would have ended', async 
     data: { eventId: 'evt-later', synced: true },
   });
 
-  await blocks.skip(userId, block.id);
+  await blocks.skip(userId, block.id, at('2026-12-07T08:30'));
   const task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
   assert.equal(task.missedCount, 1);
+  // The skipped block is gone from the plan, and a record of it is kept.
+  const outcomes = await dbClient.blockOutcome.findMany({ where: { userId } });
+  assert.deepEqual(
+    outcomes.map((o) => [
+      o.kind,
+      o.title,
+      o.taskId,
+      o.start.getTime(),
+      o.end.getTime(),
+      o.at.getTime(),
+    ]),
+    [
+      [
+        'Skipped',
+        'Later',
+        taskId,
+        block.start.getTime(),
+        block.end.getTime(),
+        at('2026-12-07T08:30'),
+      ],
+    ]
+  );
   assert.equal(task.notBefore?.getTime(), at('2026-12-07T10:00'));
   assert.equal(
     await dbClient.pendingEventDelete.count({
@@ -103,4 +125,24 @@ test('only a done block of your own can be taken back', async () => {
   task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
   assert.deepEqual([task.doneMin, task.status], [0, 'Open']);
   assert.equal(await dbClient.block.count({ where: { userId: mine } }), 0);
+});
+
+test("the record of a skipped block outlives its task, and is no one else's", async () => {
+  const userId = await makeUser();
+  const other = await makeUser();
+  const taskId = await addTask(userId, 'Dropped', 60);
+  await plan.planNow(userId, NOW, []);
+  const block = await dbClient.block.findFirstOrThrow({ where: { userId } });
+  await blocks.skip(userId, block.id, NOW);
+
+  await dbClient.task.delete({ where: { id: taskId } });
+  const kept = await dbClient.blockOutcome.findMany({ where: { userId } });
+  assert.deepEqual(
+    kept.map((o) => [o.kind, o.title, o.taskId]),
+    [['Skipped', 'Dropped', null]]
+  );
+  assert.equal(
+    await dbClient.blockOutcome.count({ where: { userId: other } }),
+    0
+  );
 });

@@ -271,6 +271,28 @@ test('two blocks missed in one sweep count twice against their task', async () =
   const info = await plan.planNow(userId, at('2026-12-08T08:00'), []);
   assert.equal(info.lastMissed?.count, 2);
   assert.equal((await task(id)).missedCount, 2);
+  // Each missed block leaves a record of when it was planned for.
+  const outcomes = await dbClient.blockOutcome.findMany({
+    where: { userId },
+    orderBy: { start: 'asc' },
+  });
+  assert.deepEqual(
+    outcomes.map(
+      (o) =>
+        `${o.kind}:${o.title}:${hm(o.start)}-${hm(o.end).slice(4)}:${hm(o.at)}`
+    ),
+    [
+      'Missed:Split:Mon 09:00-12:00:Tue 08:00',
+      'Missed:Split:Mon 19:00-20:00:Tue 08:00',
+    ]
+  );
+  assert.deepEqual(
+    outcomes.map((o) => [o.taskId, o.habitId]),
+    [
+      [id, null],
+      [id, null],
+    ]
+  );
   // Tuesday morning takes three of the four hours; the last waits for next Monday.
   assert.deepEqual(await blocks(userId), [
     `${id}:Tue 09:00-12:00:planned`,

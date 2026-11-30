@@ -314,6 +314,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.875em; overflow
 .sheet .foot .btn:first-child { flex: 1; }
 /* Logging time: one amount that fits exactly, the usual ones, and a field for any other. */
 .sheet .logwhole { margin-top: 0.9rem; }
+.sheet .logrest { display: block; margin-top: 0.9rem; }
 .amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; margin-top: 0.5rem; }
 .amounts .btn { padding-left: 0.3rem; padding-right: 0.3rem; }
 .logcustom { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; }
