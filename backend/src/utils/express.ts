@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction, RequestHandler } from 'express';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import {
   param,
   Result,
@@ -8,9 +9,12 @@ import {
 import {
   CustomError,
   ForbiddenError,
+  TooManyRequestsError,
+  UnauthorizedError,
   UnprocessableEntityError,
 } from './errors/index.js';
 import logger from './logger.js';
+import AuthService from '../auth/service.js';
 import UsersService from '../users/service.js';
 
 // Validation error handler
@@ -51,7 +55,7 @@ export const idParam = (req: Request): string => String(req.params.id);
 /**
  * Changes must come from the app itself. A custom header cannot be sent by
  * another website's form or image tag, which rules out cross-site requests.
- * Keep this until there is real sign-in.
+ * The session cookie is SameSite=Lax as well. Keep both.
  */
 export const requireDayloopHeader = (
   req: Request,
@@ -64,21 +68,64 @@ export const requireDayloopHeader = (
   next();
 };
 
+/** The session token a request came with, if it has one. */
+export const bearerToken = (req: Request): string | null =>
+  /^Bearer (\S+)$/.exec(req.get('Authorization') ?? '')?.[1] ?? null;
+
 /**
- * Says whose data a request works on, by setting req.userId.
+ * Says whose data a request works on, by setting req.userId. This is the
+ * gate: without a session that is still good, nothing gets past it.
  *
- * Dayloop has no sign-in yet, so every request is the owner's. When accounts
- * arrive, this is the one place that changes: every service already takes a
- * user id and filters on it.
+ * The web app keeps the session token in a cookie and sends it on as
+ * `Authorization: Bearer <token>`. It is mounted once, in services/router.ts,
+ * in front of every route that is not part of signing in.
  */
 export const requireUser = async (
   req: Request,
   _: Response,
   next: NextFunction
 ) => {
-  req.userId = await new UsersService().ownerId();
+  const token = bearerToken(req);
+  const session = token ? await new AuthService().resolve(token) : null;
+  if (!session) throw new UnauthorizedError('Sign in to continue.');
+  req.userId = session.userId;
+  req.sessionId = session.sessionId;
   next();
 };
+
+/**
+ * The visitor's address. The backend has no published port, so every request
+ * comes from the web container, which passes the visitor's address on in
+ * this header. It is trusted only because nothing else can reach the backend.
+ */
+const visitor = (req: Request): string =>
+  ipKeyGenerator(req.get('X-Dayloop-Client') || req.ip || 'unknown');
+
+const tooMany = (_req: Request, _res: Response, next: NextFunction) =>
+  next(new TooManyRequestsError());
+
+/** For the sign-in routes, which anyone on the internet can call. */
+export const signInLimit = rateLimit({
+  windowMs: 10 * 60_000,
+  limit: 30,
+  keyGenerator: visitor,
+  handler: tooMany,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+
+/**
+ * For everything else, counted for each user. Generous: it is there to stop
+ * a runaway script, not to get in anyone's way. Goes after requireUser.
+ */
+export const userLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 300,
+  keyGenerator: (req: Request) => req.userId ?? visitor(req),
+  handler: tooMany,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
 
 /** For things that concern the server and not one person's plan, such as backups. */
 export const requireOwner = async (
@@ -143,6 +190,8 @@ declare global {
   namespace Express {
     export interface Request {
       userId?: string;
+      /** The session the request came with. Set along with userId. */
+      sessionId?: string;
     }
   }
 }

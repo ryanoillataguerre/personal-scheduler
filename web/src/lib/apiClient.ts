@@ -42,6 +42,13 @@ class APIClient {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+      // The session has ended, here or from another browser. The server has
+      // already dropped the cookie; go and sign in again, with a full page
+      // load so nothing of the old session stays on screen.
+      if (response.status === 401 && window.location.pathname !== '/signin') {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign('/signin');
+      }
       throw new APIError(
         data.error?.message || `The server answered ${response.status}.`,
         response.status

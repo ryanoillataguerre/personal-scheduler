@@ -1,6 +1,8 @@
 // Server-side API client for Next.js route handlers.
 // This is used by route handlers to call the backend, NOT for client-side use.
 
+import { readSession } from './session';
+
 /**
  * Where the backend answers. Read on every call, not when this file loads, so
  * the address is a runtime setting of the container and not baked into the build.
@@ -31,6 +33,43 @@ interface ServerRequestConfig {
   /** Headers to pass on. Only the ones named here reach the backend. */
   headers?: Record<string, string | null>;
 }
+
+/** What identifies the caller of a request: `NextRequest` has both. */
+interface Incoming {
+  headers: { get(name: string): string | null };
+  cookies: { get(name: string): { value: string } | undefined };
+}
+
+/**
+ * The visitor's address, for the backend's rate limits.
+ *
+ * The proxy in front of this app (Traefik or Caddy under Coolify) adds the
+ * address it accepted the connection from to the end of X-Forwarded-For.
+ * Anything before that was sent by the visitor and could be made up, so only
+ * the last entry is used. With no proxy, Next fills the header in itself.
+ */
+export const visitorAddress = (headers: Incoming['headers']): string | null => {
+  const forwarded = (headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return forwarded.at(-1) ?? headers.get('x-real-ip');
+};
+
+/**
+ * The headers that tell the backend who is asking: the session token from
+ * the cookie, as a bearer token, and the visitor's address. The backend
+ * believes the address only because nothing but this app can reach it.
+ */
+export const callerHeaders = (
+  request: Incoming
+): Record<string, string | null> => {
+  const token = readSession(request.cookies);
+  return {
+    Authorization: token ? `Bearer ${token}` : null,
+    'X-Dayloop-Client': visitorAddress(request.headers),
+  };
+};
 
 /** Call the backend and hand back its response as it is. Redirects are not followed. */
 export async function backendFetch(

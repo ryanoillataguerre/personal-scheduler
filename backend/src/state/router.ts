@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { errorPassthrough, requireUser } from '../utils/express.js';
+import { errorPassthrough } from '../utils/express.js';
 import StateService from './service.js';
 
 /**
@@ -9,7 +9,6 @@ const router = Router();
 
 router.get(
   '/',
-  errorPassthrough(requireUser),
   errorPassthrough(async (req: Request, res: Response) => {
     const state = await new StateService().get(req.userId as string);
     res.status(200).send({ data: state });

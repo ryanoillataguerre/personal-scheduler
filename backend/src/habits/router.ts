@@ -1,11 +1,6 @@
 import { Router } from 'express';
 import { change } from '../state/change.js';
-import {
-  errorPassthrough,
-  idParam,
-  requireUser,
-  validId,
-} from '../utils/express.js';
+import { errorPassthrough, idParam, validId } from '../utils/express.js';
 import HabitsService from './service.js';
 
 /**
@@ -19,8 +14,6 @@ import HabitsService from './service.js';
  * POST   /habits/:id/resume
  */
 const router = Router();
-
-router.use(errorPassthrough(requireUser));
 
 router.post(
   '/',

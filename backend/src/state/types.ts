@@ -23,6 +23,13 @@ export interface BlockDto {
 export interface State {
   /** The server's clock, epoch milliseconds. */
   now: number;
+  /** Who is signed in. */
+  me: {
+    email: string | null;
+    displayName: string | null;
+    /** They run this server: they see invites, members and backups. */
+    isOwner: boolean;
+  };
   /** Open and recently finished tasks, and the habit occurrences on the plan. */
   tasks: TaskDto[];
   habits: (HabitDto & { progress: HabitProgress })[];
@@ -34,7 +41,7 @@ export interface State {
   google: {
     /** The server has an OAuth client. */
     configured: boolean;
-    /** This user has signed in. */
+    /** This user's calendar is connected. */
     connected: boolean;
     error: string | null;
     calendars: CalendarInfo[];

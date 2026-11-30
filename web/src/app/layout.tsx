@@ -1,17 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { AddButton } from "@/components/nav/AddButton";
-import { BottomNav } from "@/components/nav/BottomNav";
-import { LegacyHash } from "@/components/providers/LegacyHash";
-import { Providers } from "@/components/providers/Providers";
-import { Sheets } from "@/components/providers/Sheets";
-import { Toast } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
   title: "Dayloop",
   description:
     "Plans your tasks into your working hours and writes them to Google Calendar",
   manifest: "/manifest.webmanifest",
+  // See also robots.ts.
+  robots: { index: false, follow: false },
   icons: {
     icon: { url: "/icon.svg", type: "image/svg+xml" },
     apple: "/icon-180.png",
@@ -38,6 +34,8 @@ export const viewport: Viewport = {
   ],
 };
 
+// Only what every page shares. The app itself, with its tabs and its state,
+// is in (app)/layout.tsx; the signed-out pages are in (auth)/layout.tsx.
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -45,18 +43,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>
-        <Providers>
-          <main id="view" aria-live="polite">
-            {children}
-          </main>
-          <BottomNav />
-          <AddButton />
-          <Sheets />
-          <Toast />
-          <LegacyHash />
-        </Providers>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

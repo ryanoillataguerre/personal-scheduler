@@ -1,10 +1,6 @@
 import { Router, Request, Response } from 'express';
 import StateService from '../state/service.js';
-import {
-  errorPassthrough,
-  requireOwner,
-  requireUser,
-} from '../utils/express.js';
+import { errorPassthrough, requireOwner } from '../utils/express.js';
 import BackupsService from './service.js';
 
 /**
@@ -14,8 +10,6 @@ import BackupsService from './service.js';
  * POST /backups → { data: State }
  */
 const router = Router();
-
-router.use(errorPassthrough(requireUser));
 
 router.post(
   '/',

@@ -2,7 +2,9 @@
 #   - on its own:    docker compose up -d --build
 #   - under Coolify: Docker Compose build pack, pointed at this file
 # Each ${NAME:-default} can be set in a .env file next to this file, or under
-# Environment Variables in Coolify. Nothing needs setting for a first run.
+# Environment Variables in Coolify. Three have no usable default and must be
+# set, or the backend refuses to start: OWNER_EMAIL, GOOGLE_CLIENT_ID and
+# GOOGLE_CLIENT_SECRET. People sign in with Google and nothing else.
 services:
   postgres:
     image: postgres:17
@@ -38,10 +40,13 @@ services:
     environment:
       DATABASE_URL: postgres://dayloop:${POSTGRES_PASSWORD:-dayloop}@postgres:5432/dayloop
       TZ: ${TZ:-America/Los_Angeles}
+      # The one address people open Dayloop at. Google sends them back to it
+      # after sign-in.
       BASE_URL: ${BASE_URL:-http://localhost:8787}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       CALENDAR_NAME: ${CALENDAR_NAME:-Dayloop}
+      # Required. The Google address of the person who runs this server.
       OWNER_EMAIL: ${OWNER_EMAIL:-}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       BACKUP_DIR: /backups
@@ -56,10 +61,13 @@ services:
       - api-service
     environment:
       API_URL: http://api-service:8080
+      # Decides the cookies: Secure and __Host- when this is https.
+      BASE_URL: ${BASE_URL:-http://localhost:8787}
     ports:
-      # Only this machine can reach the port directly. Tailscale Serve (see the
-      # README) is what makes it reachable from your phone. Dayloop has no
-      # login, so do not widen this and do not give it a domain in Coolify.
+      # For opening Dayloop on this machine itself. To put it on the internet,
+      # give this service a domain: under Coolify, on port 3000 (see the
+      # README). Sign-in is then the only gate, and the backend stays
+      # reachable by this container alone.
       - "127.0.0.1:${HOST_PORT:-8787}:3000"
 
   # Daily database dumps. Looks every hour, and writes one when the newest is

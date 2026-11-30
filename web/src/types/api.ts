@@ -25,6 +25,11 @@ export interface Hours {
 
 export interface Settings {
   zone: string;
+  /**
+   * False while the zone is still the server's guess, as for a new account.
+   * The app then sends this browser's zone once. Read-only.
+   */
+  zoneConfirmed: boolean;
   graceMin: number;
   horizonDays: number;
   bufferMin: number;
@@ -139,6 +144,13 @@ export interface BackupStatus {
 export interface State {
   /** The server's clock. */
   now: number;
+  /** Who is signed in. */
+  me: {
+    email: string | null;
+    displayName: string | null;
+    /** They run this server: they see invites, members and backups. */
+    isOwner: boolean;
+  };
   tasks: Task[];
   habits: Habit[];
   blocks: Block[];
@@ -154,4 +166,34 @@ export interface State {
   };
   /** Null unless you are the owner of the server. */
   backup: BackupStatus | null;
+}
+
+/** One signed-in browser of yours. */
+export interface SessionInfo {
+  id: string;
+  userAgent: string | null;
+  createdAt: number;
+  lastSeenAt: number;
+  /** The browser you are looking at. */
+  current: boolean;
+}
+
+/** An address the owner has allowed to make an account. */
+export interface Invite {
+  id: string;
+  email: string;
+  createdAt: number;
+  /** Null until they first sign in. */
+  acceptedAt: number | null;
+}
+
+/** An account, as the owner sees it. */
+export interface Member {
+  id: string;
+  email: string | null;
+  displayName: string | null;
+  isOwner: boolean;
+  joinedAt: number;
+  /** Null if none of their browsers is signed in. */
+  lastSeenAt: number | null;
 }

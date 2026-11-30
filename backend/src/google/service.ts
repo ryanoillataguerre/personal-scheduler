@@ -1,32 +1,23 @@
-// Google Calendar: sign-in, reading busy time, and writing blocks as events.
+// Google Calendar: reading busy time, and writing blocks as events. Signing
+// in is in google/oauth.ts and auth/service.ts.
 //
 // Scopes are deliberately narrow. Dayloop can read when you are busy and can
 // manage the one calendar it creates. It cannot read or change your own events.
 import { calendar as gcal, type calendar_v3 } from '@googleapis/calendar';
 import { OAuth2Client, type Credentials } from 'google-auth-library';
-import crypto from 'node:crypto';
 import type { Interval } from '../scheduler/scheduler.js';
 import SettingsService from '../settings/service.js';
 import { config } from '../utils/env.js';
-import { BadRequestError } from '../utils/errors/index.js';
 import logger from '../utils/logger.js';
 import dbClient, { Db, toJson, withTx } from '../utils/prisma.js';
 import { eventBody } from './events.js';
+import { oauthClient, oauthConfigured, redirectUri } from './oauth.js';
 
-const SCOPES = [
-  'https://www.googleapis.com/auth/calendar.app.created', // create and manage Dayloop's own calendar
-  'https://www.googleapis.com/auth/calendar.freebusy', // see when you are busy, not what the events are
-  'https://www.googleapis.com/auth/calendar.calendarlist.readonly', // list calendars to choose from
-];
-
-// Kept in memory for each user. All three are safe to lose on a restart.
+// Kept in memory for each user. Both are safe to lose on a restart.
 /** The last thing that went wrong talking to Google, shown in the app. */
 const lastError = new Map<string, string>();
 /** The last good answer about busy time, used when Google cannot be reached. */
 const busyCache = new Map<string, Interval[]>();
-/** Sign-ins under way: the `state` value sent to Google, and who it was issued for. */
-const pendingStates = new Map<string, { userId: string; expiresAt: number }>();
-const STATE_TTL_MS = 10 * 60_000;
 
 function describe(e: unknown): string {
   const err = e as {
@@ -35,7 +26,7 @@ function describe(e: unknown): string {
   };
   const data = err.response?.data;
   if (data?.error === 'invalid_grant') {
-    return 'Google sign-in expired. Reconnect in Settings. If this happens weekly, the Google Cloud app is still in Testing: publish it.';
+    return 'Google Calendar access expired. Connect it again in Settings. If this happens weekly, the Google Cloud app is still in Testing: publish it.';
   }
   return data?.error_description || err.message || String(e);
 }
@@ -58,12 +49,12 @@ class GoogleService {
 
   /** Whether the server has an OAuth client to sign people in with. */
   static configured(): boolean {
-    return config.googleClientId !== '' && config.googleClientSecret !== '';
+    return oauthConfigured();
   }
 
   /** Where Google sends people back to. Must match the OAuth client's redirect URI. */
   static redirectUri(): string {
-    return `${config.baseUrl}/oauth/callback`;
+    return redirectUri();
   }
 
   static error(userId: string): string | null {
@@ -75,17 +66,15 @@ class GoogleService {
     return (await this.db.googleAccount.count({ where: { userId } })) > 0;
   }
 
-  private bareClient(): OAuth2Client {
-    return new OAuth2Client({
-      clientId: config.googleClientId,
-      clientSecret: config.googleClientSecret,
-      redirectUri: GoogleService.redirectUri(),
-    });
+  /** Forget what is kept in memory for a user who is gone. */
+  static forget(userId: string): void {
+    lastError.delete(userId);
+    busyCache.delete(userId);
   }
 
   /** A client signed in as the user. Refreshed tokens are saved as they arrive. */
   private async client(userId: string): Promise<OAuth2Client> {
-    const c = this.bareClient();
+    const c = oauthClient();
     const account = await this.db.googleAccount.findUnique({
       where: { userId },
     });
@@ -102,55 +91,48 @@ class GoogleService {
     return gcal({ version: 'v3', auth: await this.client(userId) });
   }
 
-  /** The Google page to send the user to. Remembers who asked. */
-  authUrl(userId: string): string {
-    const now = Date.now();
-    for (const [state, pending] of pendingStates) {
-      if (pending.expiresAt < now) pendingStates.delete(state);
-    }
-    const state = crypto.randomBytes(16).toString('hex');
-    pendingStates.set(state, { userId, expiresAt: now + STATE_TTL_MS });
-    return this.bareClient().generateAuthUrl({
-      access_type: 'offline',
-      prompt: 'consent',
-      scope: SCOPES,
-      state,
-    });
-  }
-
   /**
-   * Finish a sign-in Google has sent back. `state` says which user it was
-   * started for; that user's id is returned.
+   * Keep the tokens of a sign-in, so the calendar can be used. Google sends
+   * the refresh token only on first consent, so new tokens are merged into
+   * what is stored. Without a refresh token, old or new, nothing is stored:
+   * access would end within the hour. Returns whether the user is connected.
    */
-  async finishAuth(code: string, state: string): Promise<string> {
-    const pending = pendingStates.get(state);
-    pendingStates.delete(state);
-    if (!pending || pending.expiresAt < Date.now()) {
-      throw new BadRequestError(
-        'Sign-in link expired. Start again from Settings.'
-      );
-    }
-    const { userId } = pending;
-    const { tokens } = await this.bareClient().getToken(code);
+  async saveTokens(userId: string, tokens: Credentials): Promise<boolean> {
     const existing = await this.db.googleAccount.findUnique({
       where: { userId },
     });
-    // Google sends the refresh token only once, so merge instead of replacing.
-    const merged = toJson({
-      ...((existing?.tokens ?? {}) as object),
-      ...tokens,
-    });
+    const merged = { ...((existing?.tokens ?? {}) as Credentials), ...tokens };
+    // The ID token says who signed in. It has done its job and is not kept.
+    delete merged.id_token;
+    if (!merged.refresh_token) return false;
     await this.db.googleAccount.upsert({
       where: { userId },
-      create: { userId, tokens: merged },
-      update: { tokens: merged },
+      create: { userId, tokens: toJson(merged) },
+      update: { tokens: toJson(merged) },
     });
     lastError.delete(userId);
-    return userId;
+    return true;
   }
 
+  /** The token to hand Google to take back a user's grant, if one is stored. */
+  async revocableToken(userId: string): Promise<string | null> {
+    const account = await this.db.googleAccount.findUnique({
+      where: { userId },
+    });
+    const tokens = (account?.tokens ?? {}) as Credentials;
+    return tokens.refresh_token ?? tokens.access_token ?? null;
+  }
+
+  /**
+   * Stop using the user's calendar. Their account and sign-in stay. A later
+   * sign-in does not quietly connect the calendar again: see calendarSync.
+   */
   async disconnect(userId: string): Promise<void> {
     await withTx(this.db, async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { calendarSync: false },
+      });
       await tx.googleAccount.deleteMany({ where: { userId } });
       // Events already on the calendar stay there; local blocks forget them.
       await tx.block.updateMany({
@@ -159,8 +141,7 @@ class GoogleService {
       });
       await tx.pendingEventDelete.deleteMany({ where: { userId } });
     });
-    lastError.delete(userId);
-    busyCache.delete(userId);
+    GoogleService.forget(userId);
   }
 
   /** The user's calendars, apart from the one Dayloop made, to choose busy time from. */

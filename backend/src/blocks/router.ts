@@ -1,11 +1,6 @@
 import { Router } from 'express';
 import { change } from '../state/change.js';
-import {
-  errorPassthrough,
-  idParam,
-  requireUser,
-  validId,
-} from '../utils/express.js';
+import { errorPassthrough, idParam, validId } from '../utils/express.js';
 import BlocksService from './service.js';
 import { parseDone, parseSkip } from './validation.js';
 
@@ -17,8 +12,6 @@ import { parseDone, parseSkip } from './validation.js';
  * POST /blocks/:id/undo
  */
 const router = Router();
-
-router.use(errorPassthrough(requireUser));
 
 router.post(
   '/:id/done',

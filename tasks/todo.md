@@ -1,0 +1,50 @@
+# Accounts with Google sign-in and an invite list
+
+Plan: `docs/plans/2026-11-30-feat-accounts-google-sign-in-plan.md`. Branch: `feat/accounts`.
+
+## Steps
+
+- [x] 1. Schema: `googleSub`, `calendarSync`, `Session`, `Invite`, `zoneConfirmed`; migration `20261130210000_accounts`
+- [x] 2. Auth module: `/auth/google/start`, `/auth/google/callback`, sign-out, sessions; Google calls behind `GoogleOAuth`; `pendingStates` and the old `/google/oauth/*` routes removed; expired sessions cleared on each tick
+- [x] 3. `requireUser` reads the bearer token; mounted once in `services/router.ts`; `ensureOwner` no longer creates a user; production refuses to start without `OWNER_EMAIL` and the Google client
+- [x] 4. Invites and members: `/invites`, `/users`, `DELETE /users/me`
+- [x] 5. State: `me`, `backup` for the owner only, `zoneConfirmed`
+- [x] 6. Web: cookies, `/oauth/*`, `/signin`, `/not-invited`, `/api/signout`, `proxy.ts`, `(app)` and `(auth)` route groups, Account and People cards
+- [x] 7. Hardening: rate limits, response headers, HSTS over https, `robots.txt`
+- [x] 8. Deployment: `docker-compose.yml`, `.env.example` files, README
+- [x] 9. Tests: sign-in rules against a fake Google, every route without a session, isolation over HTTP, owner routes, deleting an account, web cookies, catch-all and proxy
+
+## Review
+
+What was run:
+
+- Backend: `npm run lint`, `npm run build`, `npm test`, and `make test-integration` (97 tests, in Docker, as CI runs them).
+- Web: `npm run lint`, `npm run build`, `npm test`.
+- The built web app and the backend together, driven with `curl`: signed-out redirect, cookies, headers, `/api/state` 401, sign-out, the Google address `/oauth/start` redirects to, the production startup check.
+
+What the live run caught that the unit tests did not: `proxy.ts` first answered the redirect to `/signin` with a relative `Location`, which Next refuses in a proxy (500 on every signed-out page). It now builds the address from the request, and Next sends it relative.
+
+Where the build differs from the plan:
+
+- `requireUser` is mounted once, in front of every router, instead of in each router. A new router is behind it without doing anything.
+- The callback also takes `connect` and answers `reconsent`, for "Connect" in Settings and the second pass through Google's consent screen.
+- Calendar tokens are stored only when there is a refresh token, so "connected" never means an access token that ends within the hour.
+- Removing an account also removes its invite, so coming back needs a new one.
+- HSTS is set in `proxy.ts`, not `next.config.ts`: `BASE_URL` is not known when the image is built.
+- The session cookie is renewed on each API answer, so a browser in daily use stays signed in past 30 days, as the session does.
+- There are no photos yet, so the isolation tests cover tasks, habits and blocks. Another user's block answers 400 "no longer on the plan", the same as an id that does not exist, not 404.
+
+An independent review of the diff found no way past the gate and no cross-account access. Four things it raised were fixed, each with a test:
+
+- An owner row from before sign-in whose address is old or mistyped now takes `OWNER_EMAIL` at startup, as one with no address already did. Before, the owner would have landed on a new empty account, and the old address could have claimed the data.
+- The web app's block on the backend's own sign-in routes compared paths exactly; the backend matches them in any case. It now compares in lower case.
+- The session cookie is renewed only on `GET /state`, so an answer that arrives after signing out cannot put the old token back.
+- Signing in again from a browser ends the session it had, so the second pass through Google's consent screen leaves no spare session behind.
+
+Left as they are: requests with a bad token are not rate limited (a lookup each, and a token cannot be guessed); a Google account deleted and remade with the same address gets a new id and is turned away.
+
+Not verified here, for Ryan to check at cutover:
+
+- A real Google sign-in, an uninvited account, and a second person's calendar.
+- The iPhone home-screen app: signing in from it, and staying signed in across closes.
+- How Coolify's proxy presents the visitor's address (the sign-in limit reads the last entry of `X-Forwarded-For`).

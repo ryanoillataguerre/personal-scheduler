@@ -85,9 +85,13 @@ class StateService {
     }
 
     const isOwner = await new UsersService(this.db).isOwner(userId);
+    const user = await this.db.user.findUniqueOrThrow({
+      where: { id: userId },
+    });
 
     return {
       now,
+      me: { email: user.email, displayName: user.displayName, isOwner },
       tasks: tasks.map(toTaskDto),
       habits: habits.map((h) => ({
         ...toHabitDto(h),
@@ -110,6 +114,7 @@ class StateService {
         calendars,
         redirectUri: GoogleService.redirectUri(),
       },
+      // Backups describe the server, not one person's plan.
       backup: isOwner ? new BackupsService().status() : null,
     };
   }
