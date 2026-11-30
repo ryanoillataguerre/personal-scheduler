@@ -19,6 +19,14 @@ enum BlockStatus {
   Done
 }
 
+// Why a planned block came off the plan without being done.
+enum OutcomeKind {
+  // It ended, the grace period passed, and it was never marked.
+  Missed
+  // "Not now" or "Didn't do it".
+  Skipped
+}
+
 enum HabitKind {
   // Every day.
   Daily
@@ -42,6 +50,7 @@ model User {
   habits              Habit[]
   plannedBlocks       Block[]
   pendingEventDeletes PendingEventDelete[]
+  blockOutcomes       BlockOutcome[]
 
   @@map("users")
 }
@@ -120,6 +129,7 @@ model Task {
   // pointing at their habit and stay off the Tasks tab.
   habit         Habit?  @relation(fields: [habitId], references: [id])
   plannedBlocks Block[]
+  outcomes      BlockOutcome[]
 
   @@unique([habitId, periodStart])
   @@index([userId, status])
@@ -179,11 +189,39 @@ model Habit {
   // Set when the habit is deleted. Its finished occurrences remain.
   deletedAt     DateTime? @map("deleted_at")
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tasks Task[]
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks    Task[]
+  outcomes BlockOutcome[]
 
   @@index([userId])
   @@map("habits")
+}
+
+// A record of each planned block that was missed or skipped. The block itself
+// is deleted and its time planned again; this is what is left to look back on.
+// It keeps the title and tags as they were, and outlives the task: a habit
+// occurrence that lapses untouched is deleted, and its misses should remain.
+model BlockOutcome {
+  id      String      @id @default(uuid())
+  userId  String      @map("user_id")
+  taskId  String?     @map("task_id")
+  // Set when the block was an occurrence of a habit.
+  habitId String?     @map("habit_id")
+  title   String
+  tags    String[]    @default([])
+  kind    OutcomeKind
+  // When the block was planned for.
+  start   DateTime
+  end     DateTime
+  // When it was swept as missed, or skipped.
+  at      DateTime
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task  Task?  @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  habit Habit? @relation(fields: [habitId], references: [id], onDelete: SetNull)
+
+  @@index([userId, start])
+  @@map("block_outcomes")
 }
 
 // Calendar events of blocks that were removed, waiting to be deleted from Google.

@@ -64,6 +64,12 @@ describe('days', () => {
     expect(clockTime(NOW + HOUR, LA, EN)).toBe('9:00 AM');
     expect(when(NOW + HOUR, NOW, LA, EN)).toBe('Today 9:00 AM');
     expect(when(NOW + 30.5 * HOUR, NOW, LA, EN)).toBe('Tomorrow 2:30 PM');
+    // The weekday alone, while it can only mean the coming one.
+    expect(when(NOW + 6 * 24 * HOUR, NOW, LA, EN)).toBe('Sunday 8:00 AM');
+    // From a week out, and for the past, the date goes with it.
+    expect(when(NOW + 7 * 24 * HOUR, NOW, LA, EN)).toBe('Monday, Dec 14 8:00 AM');
+    expect(when(NOW + 11 * 24 * HOUR, NOW, LA, EN)).toBe('Friday, Dec 18 8:00 AM');
+    expect(when(NOW - 3 * 24 * HOUR, NOW, LA, EN)).toBe('Friday, Dec 4 8:00 AM');
     expect(longDay(NOW, LA, EN)).toBe('Monday, December 7');
   });
 

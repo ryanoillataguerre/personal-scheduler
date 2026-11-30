@@ -75,14 +75,27 @@ export function dayName(
   return [weekday, date];
 }
 
-/** "Today 9:00 AM", "Thursday 2:30 PM". */
+// A "YYYY-MM-DD" date has no time zone. Formatting it at noon UTC keeps it on
+// the same day whatever zone the reader is in.
+const noonUtc = (key: string) => new Date(`${key}T12:00:00Z`);
+
+/** "Today 9:00 AM", "Thursday 2:30 PM", and "Friday, Dec 18 2:00 PM" a week or more out. */
 export const when = (
   ms: number,
   now: number,
   zone: string,
   locale?: string
-): string =>
-  `${dayName(ms, now, zone, locale)[0]} ${clockTime(ms, zone, locale)}`;
+): string => {
+  const [name, date] = dayName(ms, now, zone, locale);
+  // A weekday on its own means the nearest one. Past that, or in the past,
+  // "Friday" could be any Friday, so the date goes with it.
+  const days = Math.round(
+    (noonUtc(dayKey(ms, zone)).getTime() - noonUtc(dayKey(now, zone)).getTime()) /
+      DAY_MS
+  );
+  const day = days < 0 || days > 6 ? `${name}, ${date}` : name;
+  return `${day} ${clockTime(ms, zone, locale)}`;
+};
 
 /** The heading of the Plan tab: "Monday, December 7". */
 export const longDay = (ms: number, zone: string, locale?: string): string =>
@@ -92,10 +105,6 @@ export const longDay = (ms: number, zone: string, locale?: string): string =>
     month: 'long',
     day: 'numeric',
   }).format(ms);
-
-// A "YYYY-MM-DD" date has no time zone. Formatting it at noon UTC keeps it on
-// the same day whatever zone the reader is in.
-const noonUtc = (key: string) => new Date(`${key}T12:00:00Z`);
 
 /** A calendar date in short: "Fri, Dec 11". */
 export const shortDate = (key: string, locale?: string): string =>

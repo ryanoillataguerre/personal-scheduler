@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BlockCard } from "@/components/plan/BlockCard";
 import { HoursBox } from "@/components/plan/HoursBox";
 import { Notices } from "@/components/plan/Notices";
@@ -18,10 +18,23 @@ import type { Block, Task } from "@/types/api";
  * inside the hours they were planned into.
  */
 export default function PlanPage() {
-  const { state: S, act } = useAppState();
+  const { state: S, act, toast } = useAppState();
   const { openTask, openHabit } = useUi();
   // The later block whose actions are showing, if one was tapped.
   const [openBlock, setOpenBlock] = useState<string | null>(null);
+
+  // Open at what is happening now: the block under way, or one waiting to be
+  // marked, with the finished part of the day scrolled past. Once only, when
+  // the plan first arrives, so a refresh never moves the page under a thumb.
+  const arrived = useRef(false);
+  const loaded = S !== null;
+  useEffect(() => {
+    if (!loaded || arrived.current) return;
+    arrived.current = true;
+    document
+      .querySelector(".block.ask, .block.now")
+      ?.scrollIntoView({ block: "center" });
+  }, [loaded]);
 
   if (!S) return <Unreachable />;
 
@@ -57,11 +70,21 @@ export default function PlanPage() {
     if (habit) openHabit(habit);
     else openTask(task);
   };
-  const mark = (block: Block, what: "done" | "skip") => {
+  const mark = async (block: Block, what: "done" | "skip") => {
     setOpenBlock(null);
-    return what === "done"
-      ? act(() => api.blocks.done(block.id), "Done")
-      : act(() => api.blocks.skip(block.id), "Moved to a later slot");
+    if (what === "skip") {
+      return act(() => api.blocks.skip(block.id), "Moved to a later slot");
+    }
+    // Done keeps the block's id, so the toast can take it back: its minutes
+    // come off the task and the time is planned again.
+    const ok = await act(() => api.blocks.done(block.id));
+    if (ok) {
+      toast("Done", {
+        label: "Undo",
+        run: () => void act(() => api.blocks.undo(block.id), "Taken back"),
+      });
+    }
+    return ok;
   };
 
   const card = (b: Block) => (

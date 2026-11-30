@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { loggedBlock, logStanding, logTitle, logWhole } from '@/lib/log';
+import {
+  loggedBlock,
+  logRest,
+  logStanding,
+  logTitle,
+  logWhole,
+} from '@/lib/log';
 import type { Block, Habit, State, Task } from '@/types/api';
 
 const LA = 'America/Los_Angeles';
@@ -65,19 +71,32 @@ describe('what the log sheet says', () => {
     }
   });
 
-  it('offers the rest of the week for a habit kept by the hour', () => {
-    expect(logWhole({ kind: 'habit', habit: habit() })).toEqual({
-      label: 'Rest of the week, 7 h',
-      minutes: 420,
+  it('offers one sitting of a habit kept by the hour, not the rest of its week', () => {
+    expect(logWhole({ kind: 'habit', habit: habit({ minChunkMin: 60 }) })).toEqual({
+      label: 'One sitting, 1 h',
+      minutes: 60,
     });
   });
 
-  it('offers no such amount when nothing is left, or more than a day is', () => {
+  it('offers nothing for a task with nothing left', () => {
+    expect(logWhole({ kind: 'task', task: task({ doneMin: 120 }) })).toBeNull();
+  });
+
+  it('offers the rest of the week as a lesser choice, for a habit kept by the hour', () => {
+    expect(logRest({ kind: 'habit', habit: habit() })).toEqual({
+      label: 'Log the rest of the week, 7 h',
+      minutes: 420,
+    });
+    expect(logRest({ kind: 'habit', habit: habit({ kind: 'daily' }) })).toBeNull();
+    expect(logRest({ kind: 'task', task: task() })).toBeNull();
+  });
+
+  it('offers no rest of the week when nothing is left, or more than a day is', () => {
     const p = habit().progress;
     const over = habit({ progress: { ...p, weekDoneMin: 660 } });
     const far = habit({ progress: { ...p, weekDoneMin: 0, weekTargetMin: 3000 } });
-    expect(logWhole({ kind: 'habit', habit: over })).toBeNull();
-    expect(logWhole({ kind: 'habit', habit: far })).toBeNull();
+    expect(logRest({ kind: 'habit', habit: over })).toBeNull();
+    expect(logRest({ kind: 'habit', habit: far })).toBeNull();
   });
 });
 

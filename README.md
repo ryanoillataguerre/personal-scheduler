@@ -82,8 +82,8 @@ Every 5 minutes, and after every change, Dayloop rebuilds the plan from the curr
 
 1. Free time is your hours minus busy time on the Google calendars you pick.
 2. Tasks are placed in priority order, oldest first within a priority, each into the earliest free time that fits. No piece is shorter than the task's smallest piece.
-3. A block that ends without being marked done gets a grace period (15 minutes by default). After that it counts as missed: it is removed and its time is planned again, later the same day if hours remain, otherwise the next day you have hours.
-4. Only the difference is pushed to Google Calendar, so blocks that did not move keep their events.
+3. A block that ends without being marked done gets a grace period (15 minutes by default). After that it counts as missed: it is removed and its time is planned again, later the same day if hours remain, otherwise the next day you have hours. A record of each missed or skipped block is kept in the database (`block_outcomes`: what it was, when it was planned for, and whether it was missed or skipped). Nothing in the app shows it yet; it is there for a review screen to read.
+4. Only the difference is pushed to Google Calendar, so blocks that did not move keep their events. After a change you make in the app, the app gets its answer as soon as the plan is saved and the calendar is updated just after.
 
 In the app, a block under way offers **Done** and **Not now**. Not now holds the task until that block would have ended, then plans it again.
 

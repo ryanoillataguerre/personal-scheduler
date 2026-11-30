@@ -32,8 +32,8 @@ export function logStanding(
 }
 
 /**
- * The one amount that fits this task or habit exactly: all that is left of a
- * task, one sitting of a habit kept by the day, or the rest of the week for a
+ * The amount most likely to be meant, offered as the main button: all that is
+ * left of a task, one sitting of a habit kept by the day, or one piece of a
  * habit kept by the hour. Null when there is no such amount to offer.
  */
 export function logWhole(
@@ -45,15 +45,29 @@ export function logWhole(
     label = 'All of it';
     minutes = target.task.durationMin - target.task.doneMin;
   } else if (target.habit.kind === 'hours') {
-    const p = target.habit.progress;
-    label = 'Rest of the week';
-    minutes = p.weekTargetMin - p.weekDoneMin;
+    label = 'One sitting';
+    minutes = target.habit.minChunkMin;
   } else {
     label = 'Whole session';
     minutes = target.habit.sessionMin;
   }
   if (minutes <= 0 || minutes > LOG_MAX_MIN) return null;
   return { label: `${label}, ${dur(minutes)}`, minutes };
+}
+
+/**
+ * For a habit kept by the hour, all that is left of this week. It is offered
+ * as a smaller choice below the others: it is often many hours, and rarely
+ * what was just done. Null for anything else, or when nothing is left.
+ */
+export function logRest(
+  target: LogTarget
+): { label: string; minutes: number } | null {
+  if (target.kind !== 'habit' || target.habit.kind !== 'hours') return null;
+  const p = target.habit.progress;
+  const minutes = p.weekTargetMin - p.weekDoneMin;
+  if (minutes <= 0 || minutes > LOG_MAX_MIN) return null;
+  return { label: `Log the rest of the week, ${dur(minutes)}`, minutes };
 }
 
 /**
