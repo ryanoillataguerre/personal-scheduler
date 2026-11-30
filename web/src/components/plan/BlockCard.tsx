@@ -7,8 +7,8 @@ import { dueInfo } from "@/lib/wording";
 import type { Block, State, Task } from "@/types/api";
 
 /**
- * One block on the Plan tab. A block under way offers Done and Not now; one
- * that has ended asks whether you did it; a later one opens when tapped.
+ * One block on the Plan tab. A block under way offers Done, Did part and Not
+ * now; one that has ended asks whether you did it; a later one opens when tapped.
  */
 export function BlockCard({
   block: b,
@@ -17,6 +17,7 @@ export function BlockCard({
   open,
   onToggle,
   onDone,
+  onPart,
   onSkip,
   onEdit,
 }: {
@@ -27,6 +28,8 @@ export function BlockCard({
   open: boolean;
   onToggle: () => void;
   onDone: () => Promise<unknown>;
+  /** Opens the sheet for doing part of it. Left out for a block too short to split. */
+  onPart?: () => void;
   onSkip: () => Promise<unknown>;
   onEdit: () => void;
 }) {
@@ -95,6 +98,19 @@ export function BlockCard({
             >
               {live ? "Done" : ask ? "I did it" : "Done already"}
             </button>
+            {(live || ask) && onPart && (
+              <button
+                className="btn ghost"
+                type="button"
+                disabled={busy}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPart();
+                }}
+              >
+                Did part
+              </button>
+            )}
             {live || ask ? (
               <button
                 className="btn ghost"

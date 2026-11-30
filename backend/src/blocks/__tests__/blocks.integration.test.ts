@@ -146,3 +146,92 @@ test("the record of a skipped block outlives its task, and is no one else's", as
     0
   );
 });
+
+test('doing part of a block credits that much and holds the rest until the block would have ended', async () => {
+  const userId = await makeUser();
+  const taskId = await addTask(userId, 'Half', 120);
+  await plan.planNow(userId, NOW, []);
+  const block = await dbClient.block.findFirstOrThrow({ where: { userId } });
+  assert.equal(block.end.getTime(), at('2026-12-07T11:00'));
+
+  // More than the block is not part of it.
+  await assert.rejects(
+    blocks.complete(userId, block.id, at('2026-12-07T09:40'), { minutes: 121 }),
+    BadRequestError
+  );
+
+  await blocks.complete(userId, block.id, at('2026-12-07T09:40'), {
+    minutes: 30,
+  });
+  const done = await dbClient.block.findUniqueOrThrow({
+    where: { id: block.id },
+  });
+  assert.deepEqual(
+    [done.status, done.start.getTime(), done.end.getTime(), done.creditMin],
+    ['Done', at('2026-12-07T09:00'), at('2026-12-07T09:30'), 30]
+  );
+  const task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
+  assert.deepEqual(
+    [task.status, task.doneMin, task.missedCount, task.notBefore?.getTime()],
+    ['Open', 30, 0, at('2026-12-07T11:00')]
+  );
+
+  // The hour and a half left comes back after the time that was given up.
+  await plan.planNow(userId, at('2026-12-07T09:40'), []);
+  const next = await dbClient.block.findFirstOrThrow({
+    where: { userId, status: 'Planned' },
+  });
+  assert.deepEqual(
+    [next.start.getTime(), next.end.getTime()],
+    [at('2026-12-07T11:00'), at('2026-12-07T12:30')]
+  );
+});
+
+test('asking for more time on the last block stretches the task instead of finishing it', async () => {
+  const userId = await makeUser();
+  const taskId = await addTask(userId, 'Underestimated', 60);
+  await plan.planNow(userId, NOW, []);
+  const block = await dbClient.block.findFirstOrThrow({ where: { userId } });
+
+  await blocks.complete(userId, block.id, at('2026-12-07T10:00'), {
+    moreMin: 30,
+  });
+  const task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
+  assert.deepEqual(
+    [task.status, task.durationMin, task.doneMin],
+    ['Open', 90, 60]
+  );
+
+  // The half hour is planned like any other work.
+  await plan.planNow(userId, at('2026-12-07T10:00'), []);
+  const next = await dbClient.block.findFirstOrThrow({
+    where: { userId, status: 'Planned' },
+  });
+  assert.equal((next.end.getTime() - next.start.getTime()) / 60_000, 30);
+});
+
+test('"Not now" can hold a task until another day', async () => {
+  const userId = await makeUser();
+  const taskId = await addTask(userId, 'Thursday', 60);
+  await plan.planNow(userId, NOW, []);
+  const block = await dbClient.block.findFirstOrThrow({ where: { userId } });
+
+  // Today has already begun, so it is not a day to hold something until.
+  await assert.rejects(
+    blocks.skip(userId, block.id, NOW, { until: '2026-12-07' }),
+    BadRequestError
+  );
+
+  await blocks.skip(userId, block.id, NOW, { until: '2026-12-10' });
+  const task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
+  assert.deepEqual(
+    [task.missedCount, task.notBefore?.getTime()],
+    [1, at('2026-12-10T00:00')]
+  );
+
+  await plan.planNow(userId, NOW, []);
+  const next = await dbClient.block.findFirstOrThrow({
+    where: { userId, status: 'Planned' },
+  });
+  assert.equal(next.start.getTime(), at('2026-12-10T09:00'));
+});

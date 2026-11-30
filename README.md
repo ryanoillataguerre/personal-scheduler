@@ -85,7 +85,11 @@ Every 5 minutes, and after every change, Dayloop rebuilds the plan from the curr
 3. A block that ends without being marked done gets a grace period (15 minutes by default). After that it counts as missed: it is removed and its time is planned again, later the same day if hours remain, otherwise the next day you have hours. A record of each missed or skipped block is kept in the database (`block_outcomes`: what it was, when it was planned for, and whether it was missed or skipped). Nothing in the app shows it yet; it is there for a review screen to read.
 4. Only the difference is pushed to Google Calendar, so blocks that did not move keep their events. After a change you make in the app, the app gets its answer as soon as the plan is saved and the calendar is updated just after.
 
-In the app, a block under way offers **Done** and **Not now**. Not now holds the task until that block would have ended, then plans it again.
+In the app, a block under way offers **Done**, **Did part** and **Not now**.
+
+- **Done** is one tap, and its toast has Undo. When the block uses up the time a task was given, Dayloop first asks whether the task is finished or needs more time (30 min, 1 h or 2 h); the extra is added to the task and planned.
+- **Did part** asks how much. That much counts as done, and the rest is planned again after the block would have ended.
+- **Not now** asks when the work should come back: later today (after the block would have ended), tomorrow, or a day you pick. A habit can only move inside its own day or week, so a daily habit skips straight to later today.
 
 ## Run it
 
