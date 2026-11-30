@@ -144,6 +144,17 @@ export const hhmm = (minutes: number): string =>
 export const toMinutes = (t: string): number =>
   Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
+/** Minutes since midnight of an instant, on the clock of a time zone. */
+export const minuteOfDay = (ms: number, zone: string): number =>
+  toMinutes(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: zone,
+    }).format(ms)
+  );
+
 /** "17:15" as the reader's clock would show it. */
 export const clockText = (time: string, locale?: string): string =>
   new Intl.DateTimeFormat(locale, {
@@ -247,6 +258,19 @@ export interface WeekLayout {
 const minutesOf = (t: string | undefined): number =>
   /^\d\d:\d\d$/.test(t ?? '') ? toMinutes(t!) : NaN;
 
+/**
+ * The hours of a calendar date ("YYYY-MM-DD"): its one-off hours if it has
+ * them, otherwise its weekday's. A range that does not run forward is left out.
+ */
+export const rangesOn = (hours: Hours, date: string): WeekRange[] =>
+  (
+    (date in hours.overrides
+      ? hours.overrides[date]
+      : hours.weekly[String(weekdayOf(date))]) ?? []
+  )
+    .map((r) => ({ ...r, a: minutesOf(r.start), b: minutesOf(r.end) }))
+    .filter((r) => r.b > r.a);
+
 /** Pixels from the top of the axis for a time in minutes since midnight. */
 export const weekY = (layout: Pick<WeekLayout, 'lo' | 'perHour'>, m: number) =>
   ((m - layout.lo * 60) / 60) * layout.perHour;
@@ -274,16 +298,10 @@ export function weekLayout(
   for (let i = 0; i < 7; i++) {
     const d = new Date(monday.getTime() + i * DAY_MS);
     const date = d.toISOString().slice(0, 10);
-    const oneOff = date in hours.overrides;
-    const ranges = (
-      (oneOff ? hours.overrides[date] : hours.weekly[String(i + 1)]) ?? []
-    )
-      .map((r) => ({ ...r, a: minutesOf(r.start), b: minutesOf(r.end) }))
-      .filter((r) => r.b > r.a);
     days.push({
       date,
-      oneOff,
-      ranges,
+      oneOff: date in hours.overrides,
+      ranges: rangesOn(hours, date),
       dom: d.getUTCDate(),
       letter: DAY_SHORT[i + 1],
       today: date === todayKey,
@@ -308,14 +326,7 @@ export function weekLayout(
     lines.push({ top: (hr - lo) * perHour, minor, hour: minor ? null : hr });
   }
 
-  const nowMin = minutesOf(
-    new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-      timeZone: zone,
-    }).format(now)
-  );
+  const nowMin = minuteOfDay(now, zone);
   const nowTop =
     nowMin >= lo * 60 && nowMin <= hi * 60
       ? weekY({ lo, perHour }, nowMin)

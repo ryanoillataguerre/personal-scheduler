@@ -86,6 +86,20 @@ button { cursor: pointer; }
   min-height: var(--h, 3.5rem);
   display: flex; flex-direction: column; gap: 0.1rem;
 }
+/* A stretch of the day's hours, holding the blocks planned into it. Named hours wear their Hours-tab color. */
+.hoursbox {
+  --bc: var(--muted);
+  margin: 0 0 0.6rem; padding: 0.45rem 0.4rem 0.1rem 0;
+  border: 1px solid color-mix(in srgb, var(--bc) 45%, transparent); border-radius: calc(var(--radius) + 4px);
+  background: color-mix(in srgb, var(--bc) 7%, transparent);
+}
+.hourshead {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem;
+  padding: 0 0.4rem 0.4rem var(--rail); font-size: 0.875rem;
+}
+.hourshead b { font-weight: 700; color: var(--bc); overflow-wrap: anywhere; }
+.hourshead span { color: var(--muted); white-space: nowrap; }
+.hoursfree { margin: 0; padding: 0 0 0.4rem var(--rail); font-size: 0.875rem; color: var(--muted); }
 .block .title { font-weight: 600; overflow-wrap: anywhere; }
 .block .meta { font-size: 0.875rem; color: var(--muted); }
 .block.p1 { --pc: var(--p1); } .block.p2 { --pc: var(--p2); }
