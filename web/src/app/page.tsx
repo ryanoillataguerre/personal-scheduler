@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { BlockCard } from "@/components/plan/BlockCard";
 import { HoursBox } from "@/components/plan/HoursBox";
 import { Notices } from "@/components/plan/Notices";
+import { useMarkBlock } from "@/components/plan/useMarkBlock";
 import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
-import { api } from "@/lib/endpoints";
 import { dayKey, dayName, dur, longDay, weekColor } from "@/lib/format";
+import { blockMinutes, finishesTask, laterChoices } from "@/lib/mark";
 import { daySections } from "@/lib/plan";
 import { blockNames } from "@/lib/wording";
 import type { Block, Task } from "@/types/api";
@@ -18,8 +19,9 @@ import type { Block, Task } from "@/types/api";
  * inside the hours they were planned into.
  */
 export default function PlanPage() {
-  const { state: S, act, toast } = useAppState();
-  const { openTask, openHabit } = useUi();
+  const { state: S } = useAppState();
+  const { openTask, openHabit, openMark } = useUi();
+  const { done, skip } = useMarkBlock();
   // The later block whose actions are showing, if one was tapped.
   const [openBlock, setOpenBlock] = useState<string | null>(null);
 
@@ -70,21 +72,23 @@ export default function PlanPage() {
     if (habit) openHabit(habit);
     else openTask(task);
   };
-  const mark = async (block: Block, what: "done" | "skip") => {
+  // Most marks are one tap. A sheet opens only when there is something to
+  // ask: whether a task is finished, how much was done, or which day.
+  const markDone = async (block: Block, task: Task) => {
     setOpenBlock(null);
-    if (what === "skip") {
-      return act(() => api.blocks.skip(block.id), "Moved to a later slot");
+    if (finishesTask(block, task)) openMark(block, task, "finish");
+    else await done(block);
+  };
+  const markSkip = async (block: Block, task: Task) => {
+    setOpenBlock(null);
+    const habit = task.habitId
+      ? S.habits.find((h) => h.id === task.habitId)
+      : null;
+    if (laterChoices(habit, S.now, zone).tomorrow) {
+      openMark(block, task, "later");
+    } else {
+      await skip(block);
     }
-    // Done keeps the block's id, so the toast can take it back: its minutes
-    // come off the task and the time is planned again.
-    const ok = await act(() => api.blocks.done(block.id));
-    if (ok) {
-      toast("Done", {
-        label: "Undo",
-        run: () => void act(() => api.blocks.undo(block.id), "Taken back"),
-      });
-    }
-    return ok;
   };
 
   const card = (b: Block) => (
@@ -95,8 +99,13 @@ export default function PlanPage() {
       state={S}
       open={openBlock === b.id}
       onToggle={() => setOpenBlock(openBlock === b.id ? null : b.id)}
-      onDone={() => mark(b, "done")}
-      onSkip={() => mark(b, "skip")}
+      onDone={() => markDone(b, tasks.get(b.taskId)!)}
+      onPart={
+        blockMinutes(b) > 5
+          ? () => openMark(b, tasks.get(b.taskId)!, "part")
+          : undefined
+      }
+      onSkip={() => markSkip(b, tasks.get(b.taskId)!)}
       onEdit={() => edit(tasks.get(b.taskId)!)}
     />
   );

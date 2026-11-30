@@ -9,13 +9,15 @@ import {
   ReactNode,
 } from "react";
 import type { LogTarget } from "@/lib/log";
-import type { Habit, Hours, Task } from "@/types/api";
+import type { MarkMode } from "@/lib/mark";
+import type { Block, Habit, Hours, Task } from "@/types/api";
 
 /** The sheet that is open, if any. `null` inside means a new task or habit. */
 export type OpenSheet =
   | { kind: "task"; task: Task | null; key: number }
   | { kind: "habit"; habit: Habit | null; key: number }
   | { kind: "log"; target: LogTarget; key: number }
+  | { kind: "mark"; block: Block; task: Task; mode: MarkMode; key: number }
   | null;
 
 // What the screens share that is not from the server, and that has to
@@ -34,6 +36,8 @@ interface UiContextType {
   openHabit: (habit: Habit | null) => void;
   /** Open the sheet for logging time on a task or habit. */
   openLog: (target: LogTarget) => void;
+  /** Open the sheet that asks how a block on the plan went. */
+  openMark: (block: Block, task: Task, mode: MarkMode) => void;
   closeSheet: () => void;
 }
 
@@ -55,6 +59,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const openLog = useCallback((target: LogTarget) => {
     setSheet({ kind: "log", target, key: ++opened.current });
   }, []);
+  const openMark = useCallback((block: Block, task: Task, mode: MarkMode) => {
+    setSheet({ kind: "mark", block, task, mode, key: ++opened.current });
+  }, []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
   return (
@@ -68,6 +75,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
         openTask,
         openHabit,
         openLog,
+        openMark,
         closeSheet,
       }}
     >

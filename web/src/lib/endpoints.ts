@@ -37,11 +37,20 @@ export const tasks = {
   log: (id: string, minutes: number) => post(`/tasks/${id}/log`, { minutes }),
 };
 
+/** What can be said along with Done. */
+export interface DoneInput {
+  /** Only this much of the block was done. */
+  minutes?: number;
+  /** The task needs this much more after the block. */
+  moreMin?: number;
+}
+
 export const blocks = {
   /** "Done", "I did it" or "Done already". */
-  done: (id: string) => post(`/blocks/${id}/done`),
-  /** "Not now" or "Didn't do it". */
-  skip: (id: string) => post(`/blocks/${id}/skip`),
+  done: (id: string, how?: DoneInput) => post(`/blocks/${id}/done`, how),
+  /** "Not now" or "Didn't do it". With `until`, held until that day. */
+  skip: (id: string, until?: string) =>
+    post(`/blocks/${id}/skip`, until ? { until } : undefined),
   /** Take back a done block, and the minutes it gave its task. */
   undo: (id: string) => post(`/blocks/${id}/undo`),
 };
