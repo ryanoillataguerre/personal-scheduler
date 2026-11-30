@@ -9,6 +9,7 @@ import {
   subtract,
   type SchedTask,
   type Window,
+  gapEnd,
 } from '../scheduler.js';
 
 const ZONE = 'America/Los_Angeles';
@@ -182,6 +183,63 @@ test('buffer leaves a gap between blocks', () => {
     bufferMin: 10,
   });
   assert.deepEqual(show(r), ['1@Mon 09:00-09:30', '2@Mon 09:40-10:10']);
+});
+
+test('the gap after a block stops where its stretch of hours ends', () => {
+  // A block under way to 17:00 reaches the scheduler as busy time with its
+  // gap. The half-hour review stretch starts at 17:00 and must stay whole.
+  const windows = [
+    win('2026-11-30T13:00', '2026-11-30T17:00', 'home'),
+    { ...win('2026-11-30T17:00', '2026-11-30T17:30', 'review'), strict: true },
+  ];
+  const end = at('2026-11-30T17:00');
+  assert.equal(gapEnd(end, 10 * 60_000, windows), end);
+  // Inside a stretch the gap is kept, and cut short at its end.
+  assert.equal(
+    gapEnd(at('2026-11-30T15:00'), 10 * 60_000, windows),
+    at('2026-11-30T15:10')
+  );
+  assert.equal(gapEnd(at('2026-11-30T16:55'), 10 * 60_000, windows), end);
+
+  const r = schedule({
+    now: at('2026-11-30T13:40'),
+    tasks: [task(1, { remainingMin: 30, blocks: ['review'] })],
+    windows,
+    busy: [
+      {
+        start: at('2026-11-30T13:40'),
+        end: gapEnd(end, 10 * 60_000, windows),
+      },
+    ],
+    bufferMin: 10,
+  });
+  assert.deepEqual(show(r), ['1@Mon 17:00-17:30']);
+});
+
+test('a habit with its own hours does not push its gap into the next stretch', () => {
+  // Task 1 keeps 16:00-17:00 for itself, outside working hours. Its gap must
+  // not take the first ten minutes of the half hour that starts at 17:00.
+  const r = schedule({
+    now: at('2026-11-30T08:00'),
+    tasks: [
+      task(1, {
+        priority: 1,
+        remainingMin: 60,
+        ownWindows: [
+          {
+            start: at('2026-11-30T16:00'),
+            end: at('2026-11-30T17:00'),
+            day: '2026-11-30',
+          },
+        ],
+      }),
+      task(2, { remainingMin: 30 }),
+    ],
+    windows: [win('2026-11-30T17:00', '2026-11-30T17:30')],
+    busy: [],
+    bufferMin: 10,
+  });
+  assert.deepEqual(show(r), ['1@Mon 16:00-17:00', '2@Mon 17:00-17:30']);
 });
 
 test('blocks never overlap each other or busy time', () => {

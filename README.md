@@ -242,7 +242,7 @@ Stopping the containers is safe at any time: on Docker's stop signal the backend
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Count a block as missed after | 15 min | Grace period after a block ends |
-| Gap between blocks | 0 min | Breathing room after each block |
+| Gap between blocks | 0 min | Breathing room after each block. It stops at the edge of a stretch of hours, so it never takes the start of the next one |
 | Plan ahead | 14 days | How far the plan reaches |
 | Finish deadline work early by | 24 h | Cushion before a deadline; see Deadlines |
 | Phone alert | When it starts | Calendar notification per block |
