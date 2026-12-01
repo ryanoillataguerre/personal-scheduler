@@ -214,6 +214,8 @@ model Habit {
   maxPerDayMin  Int?      @map("max_per_day_min")
   allowedBlocks String[]  @default([]) @map("allowed_blocks")
   tags          String[]  @default([])
+  // What to do in it, or anything else to remember. Its occurrences carry it.
+  notes         String    @default("")
   // ISO weekdays it may be done on. Empty means any day.
   days          Int[]     @default([])
   // A set time of day, "HH:MM". Both null means no set time.

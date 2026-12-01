@@ -124,6 +124,7 @@ export function parseHabit(
         body.blocks === undefined ? existing?.allowedBlocks : body.blocks
       );
   const tags = normTags(body.tags === undefined ? existing?.tags : body.tags);
+  const notes = String(body.notes ?? existing?.notes ?? '').slice(0, 2000);
   return {
     title,
     kind,
@@ -135,6 +136,7 @@ export function parseHabit(
     maxPerDayMin,
     blocks,
     tags,
+    notes,
     days,
     timeFrom,
     timeTo,

@@ -88,6 +88,8 @@ export interface HabitInput {
   maxPerDayMin: number | null;
   blocks: string[];
   tags: string[];
+  /** What to do in it, or anything to remember. Shown on its calendar events. */
+  notes: string;
   /** ISO weekdays it is kept to. Empty for any day. */
   days: number[];
   timeFrom: string | null;
