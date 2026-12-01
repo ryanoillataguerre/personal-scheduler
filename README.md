@@ -65,6 +65,8 @@ A missed sitting is planned again later in the same day or week, like any missed
 
 A weekly habit added partway through a week asks for a proportional share of that first week. Within a priority, habits are placed before open-ended tasks because they have a deadline.
 
+A habit can carry **notes**: what to do in it, or anything to remember. They show on its calendar events, the way a task's notes do. Changing them updates the days and weeks still open; finished ones keep what they had.
+
 ### Days and times
 
 A habit can be kept to certain days, to a time of day, or both:
