@@ -364,3 +364,33 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.875em; overflow
   border: 0; background: none; color: inherit; padding: 0.35rem 0; margin: -0.35rem 0;
   font-weight: 700; text-decoration: underline; text-underline-offset: 3px;
 }
+
+/* ---- Review ---- */
+.textlink { color: var(--p3); font-weight: 600; }
+.reviewtotal { margin: 0; font-weight: 700; font-size: 1.0625rem; }
+.cardhead { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.reviewlist { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.reviewlist li {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  padding: 0.4rem 0; border-top: 1px solid var(--line);
+}
+.reviewlist li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.reviewlist li > span:last-child { color: var(--muted); white-space: nowrap; }
+.reviewlist small { display: block; color: var(--muted); font-size: 0.875rem; }
+.reviewtags { margin: 0.6rem 0 0; }
+.reviewlist .logbtn { flex: none; white-space: nowrap; }
+.scorecard { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.scorecard p { margin: 0; }
+/* One bar for each week, oldest on the left, filled by how much was done. */
+.weeksbars { display: flex; align-items: flex-end; gap: 4px; height: 2.5rem; flex: none; }
+.weeksbars span {
+  display: flex; align-items: flex-end; width: 0.75rem; height: 100%;
+  background: var(--line); border-radius: 3px; overflow: hidden;
+}
+.weeksbars span.none { background: transparent; border: 1px dashed var(--line); }
+.weeksbars i { display: block; width: 100%; background: var(--p3); min-height: 2px; }
+.weekstable { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.weekstable th, .weekstable td { text-align: right; padding: 0.4rem 0 0.4rem 0.5rem; border-top: 1px solid var(--line); font-weight: 400; }
+.weekstable thead th { border-top: 0; color: var(--muted); font-size: 0.8125rem; }
+.weekstable th:first-child { text-align: left; padding-left: 0; }
+.weekstable tbody th { font-weight: 600; }

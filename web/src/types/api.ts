@@ -197,3 +197,53 @@ export interface Member {
   /** Null if none of their browsers is signed in. */
   lastSeenAt: number | null;
 }
+
+/** A planned block that came off the plan without being done. */
+export interface ReviewOutcome {
+  id: string;
+  /** Null once the task has been deleted. */
+  taskId: string | null;
+  habitId: string | null;
+  title: string;
+  kind: 'missed' | 'skipped';
+  start: number;
+  end: number;
+}
+
+/** A habit's week: minutes done against minutes asked. */
+export interface ReviewHabitWeek {
+  habitId: string;
+  title: string;
+  kind: HabitKind;
+  sessionMin: number;
+  doneMin: number;
+  targetMin: number;
+}
+
+export interface ReviewWeek {
+  /** The Monday the week starts on, "YYYY-MM-DD". */
+  start: string;
+  doneMin: number;
+  missed: number;
+  skipped: number;
+  tasksDone: number;
+  habits: ReviewHabitWeek[];
+}
+
+/** What GET /review answers with: today, then each recent week. */
+export interface Review {
+  now: number;
+  today: {
+    doneMin: number;
+    items: {
+      title: string;
+      habitId: string | null;
+      taskId: string;
+      minutes: number;
+    }[];
+    byTag: { tag: string; minutes: number }[];
+    outcomes: ReviewOutcome[];
+  };
+  /** This week first. */
+  weeks: ReviewWeek[];
+}
