@@ -659,6 +659,7 @@ test('everything is imported under the user, with its links and calendar events 
     urgent: [taxes.id],
     late: [],
     lastMissed: { at: at('2026-12-05T10:20'), count: 1 },
+    busy: [], // the first plan fills it in
   });
 
   // The Google sign-in.

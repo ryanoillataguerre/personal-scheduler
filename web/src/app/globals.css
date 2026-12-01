@@ -100,8 +100,8 @@ button { cursor: pointer; }
 .hourshead b { font-weight: 700; color: var(--bc); overflow-wrap: anywhere; }
 .hourshead span { color: var(--muted); white-space: nowrap; }
 .hoursfree { margin: 0; padding: 0 0 0.4rem var(--rail); font-size: 0.875rem; color: var(--muted); }
-/* The time these hours keep free: a dashed stand-in where a block would go. */
-.hourskept {
+/* The time these hours keep free, or the calendar has taken: a dashed stand-in where a block would go. */
+.hourskept, .hoursbusy {
   margin: 0 0 6px var(--rail); padding: 0.4rem 0.8rem; font-size: 0.875rem; color: var(--muted);
   border: 1px dashed color-mix(in srgb, var(--bc) 55%, transparent); border-radius: var(--radius);
 }

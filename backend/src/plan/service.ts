@@ -9,6 +9,7 @@ import HabitsService from '../habits/service.js';
 import { expandWindows, Hours, upgradeHours } from '../hours/hours.js';
 import {
   gapEnd,
+  merged,
   schedule,
   type Interval,
   type SchedTask,
@@ -277,6 +278,16 @@ class PlanService {
           urgent: result.urgent,
           late: result.late,
           lastMissed,
+          // What the Plan tab shows as busy: the calendar's time only, not
+          // the blocks under way that were also planned around.
+          busy: merged(
+            busy
+              .filter((b) => b.end > now && b.start < horizonEnd)
+              .map((b) => ({
+                start: Math.max(b.start, now),
+                end: Math.min(b.end, horizonEnd),
+              }))
+          ),
         };
         await tx.userSettings.update({
           where: { userId },

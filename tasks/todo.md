@@ -48,3 +48,23 @@ Not verified here, for Ryan to check at cutover:
 - A real Google sign-in, an uninvited account, and a second person's calendar.
 - The iPhone home-screen app: signing in from it, and staying signed in across closes.
 - How Coolify's proxy presents the visitor's address (the sign-in limit reads the last entry of `X-Forwarded-For`).
+
+---
+
+# Plan tab: show the calendar's busy time
+
+Branch: `feat/plan-busy-time`. Why: a reserved block showed "Nothing planned" with no sign that a calendar event had taken it.
+
+## Steps
+
+- [x] 1. Backend: `PlanInfo.busy`, the calendar's busy time the plan was built around (from now to the horizon, overlaps joined), saved with the plan
+- [x] 2. Web: `daySections` gives each stretch of hours the busy time inside it; the Plan tab draws it in time order with the blocks
+- [x] 3. Tests: `merged`, `planNow` keeping `busy`, busy time cut to hours and days
+
+## Review
+
+- Web: `npm test`, `npm run lint`, `npm run build` pass.
+- Backend: `npm run lint` and `npm test` pass. `npm run build` and the integration tests need the Prisma client and Docker, which the session this was written in could not get; CI runs both. The first CI run caught the import test still expecting a plan with no `busy`.
+- Busy time comes from Google's free/busy answer, which has times but no event names, so the line reads "Busy on your calendar, 5:00 PM - 6:00 PM".
+- It shows what the last plan used. If Google could not be reached, that is the last good answer, the same one the plan was built around.
+- A plan saved before this has no busy time until the next replan (at most a heartbeat away).

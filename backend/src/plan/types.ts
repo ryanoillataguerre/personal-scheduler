@@ -13,6 +13,11 @@ export interface PlanInfo {
   late: string[];
   /** Blocks swept as missed during the most recent run that found any. */
   lastMissed: { at: number; count: number } | null;
+  /**
+   * The calendar's busy time this plan was built around, from then to the
+   * horizon, in time order. Nothing was planned into it. Epoch milliseconds.
+   */
+  busy: { start: number; end: number }[];
 }
 
 export const EMPTY_PLAN: PlanInfo = {
@@ -21,4 +26,5 @@ export const EMPTY_PLAN: PlanInfo = {
   urgent: [],
   late: [],
   lastMissed: null,
+  busy: [],
 };

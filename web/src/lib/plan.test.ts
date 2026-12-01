@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daySections, rangeName, rangeText } from '@/lib/plan';
+import { busyText, daySections, rangeName, rangeText } from '@/lib/plan';
 import type { Block, Hours } from '@/types/api';
 
 const LA = 'America/Los_Angeles';
@@ -81,6 +81,33 @@ describe("a day's blocks, held in its hours", () => {
     expect(shape([block('a', '10:00', { start: at('10:00', '2026-12-10') })], '2026-12-10')).toEqual([
       '-: a',
     ]);
+  });
+});
+
+describe("the calendar's busy time, shown in the hours it takes up", () => {
+  /** Sections as "name: busy times". */
+  const busyIn = (busy: { start: number; end: number }[], date = DATE, now = NOW) =>
+    daySections([], hours, date, now, LA, busy).map(
+      (s) => `${s.range ? rangeName(s.range) : '-'}: ${s.busy.map((b) => busyText(b, EN)).join(', ')}`
+    );
+
+  it('puts busy time in each stretch of hours it overlaps, cut to those hours', () => {
+    expect(busyIn([{ start: at('11:00'), end: at('15:00') }, { start: at('16:30'), end: at('17:00') }])).toEqual([
+      'morning: 11:00 AM – 12:00 PM',
+      'focus: 2:00 PM – 3:00 PM, 4:30 PM – 5:00 PM',
+      'Open hours: ',
+    ]);
+  });
+
+  it('keeps busy time to its own day, and leaves out what is over', () => {
+    const overnight = [{ start: at('22:00'), end: at('09:30', '2026-12-08') }];
+    expect(busyIn(overnight)).toEqual(['morning: ', 'focus: ', 'Open hours: 10:00 PM – 11:59 PM']);
+    expect(busyIn(overnight, '2026-12-08')).toEqual(['morning: 9:00 AM – 9:30 AM']);
+    // Ends at midnight: nothing of it is on the next day.
+    expect(busyIn([{ start: at('20:00'), end: at('00:00', '2026-12-08') }], '2026-12-08')).toEqual(['morning: ']);
+    // 10:30 on the day: the first is over, the second is under way.
+    const two = [{ start: at('09:00'), end: at('10:00') }, { start: at('10:15'), end: at('11:00') }];
+    expect(busyIn(two, DATE, at('10:30'))[0]).toBe('morning: 10:15 AM – 11:00 AM');
   });
 });
 

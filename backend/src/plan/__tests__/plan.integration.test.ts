@@ -373,3 +373,23 @@ test('the plan leaves the free time of a block of hours alone, and logged time t
     `${a}:Tue 09:00-09:30:planned`,
   ]);
 });
+
+test("the plan keeps the calendar's busy time it was built around, from now to the horizon", async () => {
+  const userId = await makeUser(HOURS);
+  const id = await addTask(userId, 'Taxes', 60);
+  const info = await plan.planNow(userId, at('2026-11-30T08:00'), [
+    // Two calendars with the same hour, one running on: one stretch.
+    { start: at('2026-11-30T09:00'), end: at('2026-11-30T10:00') },
+    { start: at('2026-11-30T09:30'), end: at('2026-11-30T10:30') },
+    // Over already: of no use to the plan.
+    { start: at('2026-11-30T06:00'), end: at('2026-11-30T07:00') },
+    // Under way: what is left of it.
+    { start: at('2026-11-30T07:30'), end: at('2026-11-30T08:15') },
+  ]);
+  assert.deepEqual(await blocks(userId), [`${id}:Mon 10:30-11:30:planned`]);
+  assert.deepEqual(
+    info.busy.map((b) => `${hm(b.start)}-${hm(b.end).slice(4)}`),
+    ['Mon 08:00-08:15', 'Mon 09:00-10:30']
+  );
+  assert.deepEqual((await plan.getInfo(userId)).busy, info.busy);
+});

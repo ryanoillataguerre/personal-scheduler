@@ -126,6 +126,8 @@ export interface PlanInfo {
   urgent: string[];
   late: string[];
   lastMissed: { at: number; count: number } | null;
+  /** The calendar's busy time the plan was built around, in time order. */
+  busy: { start: number; end: number }[];
 }
 
 export interface CalendarInfo {

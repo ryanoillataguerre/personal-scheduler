@@ -5,6 +5,7 @@ import {
   schedule,
   chunkFor,
   normBlocks,
+  merged,
   plannable,
   subtract,
   type SchedTask,
@@ -834,4 +835,20 @@ test('the free time stays where it is as the day goes on', () => {
   // In the evening the last hour and a half stays free however late it gets.
   assert.deepEqual(plan('2026-12-07T21:00'), ['1@Mon 21:00-21:30']);
   assert.deepEqual(plan('2026-12-07T21:45'), []);
+});
+
+test('merged joins intervals that overlap or touch, in time order', () => {
+  assert.deepEqual(
+    merged([
+      { start: 50, end: 60 },
+      { start: 0, end: 10 },
+      { start: 10, end: 20 },
+      { start: 15, end: 30 },
+      { start: 40, end: 40 },
+    ]),
+    [
+      { start: 0, end: 30 },
+      { start: 50, end: 60 },
+    ]
+  );
 });
