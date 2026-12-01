@@ -9,6 +9,7 @@ import type {
   Hours,
   Invite,
   Member,
+  Review,
   SessionInfo,
   Settings,
   State,
@@ -20,6 +21,11 @@ const post = (path: string, body?: object) =>
 
 export const state = {
   get: () => apiClient.request<State>({ path: '/state' }),
+};
+
+export const review = {
+  /** Today's work and how each recent week went. Read-only. */
+  get: () => apiClient.request<Review>({ path: '/review' }),
 };
 
 export const plan = {
@@ -124,6 +130,7 @@ export const members = {
 export const api = {
   state,
   plan,
+  review,
   tasks,
   blocks,
   habits,

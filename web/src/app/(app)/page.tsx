@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BlockCard } from "@/components/plan/BlockCard";
 import { HoursBox } from "@/components/plan/HoursBox";
@@ -113,7 +114,12 @@ export default function PlanPage() {
   return (
     <>
       <h1>{longDay(S.now, zone)}</h1>
-      <p className="sub">{sub}</p>
+      <p className="sub">
+        {sub}{" "}
+        <Link className="textlink" href="/review">
+          Review
+        </Link>
+      </p>
       <Notices state={S} />
       {!blocks.length && (
         <div className="empty">

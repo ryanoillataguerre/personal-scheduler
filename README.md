@@ -82,7 +82,7 @@ Every 5 minutes, and after every change, Dayloop rebuilds the plan from the curr
 
 1. Free time is your hours minus busy time on the Google calendars you pick.
 2. Tasks are placed in priority order, oldest first within a priority, each into the earliest free time that fits. No piece is shorter than the task's smallest piece.
-3. A block that ends without being marked done gets a grace period (15 minutes by default). After that it counts as missed: it is removed and its time is planned again, later the same day if hours remain, otherwise the next day you have hours. A record of each missed or skipped block is kept in the database (`block_outcomes`: what it was, when it was planned for, and whether it was missed or skipped). Nothing in the app shows it yet; it is there for a review screen to read.
+3. A block that ends without being marked done gets a grace period (15 minutes by default). After that it counts as missed: it is removed and its time is planned again, later the same day if hours remain, otherwise the next day you have hours. A record of each missed or skipped block is kept in the database (`block_outcomes`: what it was, when it was planned for, and whether it was missed or skipped). The Review screen reads it.
 4. Only the difference is pushed to Google Calendar, so blocks that did not move keep their events. After a change you make in the app, the app gets its answer as soon as the plan is saved and the calendar is updated just after.
 
 In the app, a block under way offers **Done**, **Did part** and **Not now**.
@@ -90,6 +90,19 @@ In the app, a block under way offers **Done**, **Did part** and **Not now**.
 - **Done** is one tap, and its toast has Undo. When the block uses up the time a task was given, Dayloop first asks whether the task is finished or needs more time (30 min, 1 h or 2 h); the extra is added to the task and planned.
 - **Did part** asks how much. That much counts as done, and the rest is planned again after the block would have ended.
 - **Not now** asks when the work should come back: later today (after the block would have ended), tomorrow, or a day you pick. A habit can only move inside its own day or week, so a daily habit skips straight to later today.
+
+## Review
+
+The **Review** link at the top of the Plan tab opens a look back, for the end of the day and the end of the week. It changes nothing; it only adds up what is already recorded.
+
+- **Today:** time marked done, by task or habit and by tag. Blocks that ended without being marked link back to the Plan. Blocks that came off the plan, missed or put off, are listed with **I did it**, which opens the Log sheet for that task or habit.
+- **Tomorrow:** what is planned, and what the plan found no room for.
+- **Habits by week:** one bar for each of the last six weeks, filled by how much of the goal was done.
+- **Weeks:** time done, tasks finished, and blocks missed or put off.
+
+Missed and put-off blocks have only been recorded since that record was added, so weeks before it show none. A week starts on Monday.
+
+`GET /review` answers with all of it, for the signed-in account only.
 
 ## Run it
 
