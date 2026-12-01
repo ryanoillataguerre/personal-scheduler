@@ -71,7 +71,7 @@ const state = (o: Partial<State> = {}) =>
     tasks: [],
     habits: [],
     settings: { zone: LA, horizonDays: 14 },
-    plan: { at: NOW, unscheduled: [], urgent: [], late: [], lastMissed: null },
+    plan: { at: NOW, unscheduled: [], urgent: [], late: [], lastMissed: null, busy: [] },
     ...o,
   }) as unknown as State;
 
@@ -94,12 +94,12 @@ describe('deadlines', () => {
       text: 'Overdue, was due Fri, Dec 4',
       warn: true,
     });
-    const late = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: ['t1'], lastMissed: null } });
+    const late = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: ['t1'], lastMissed: null, busy: [] } });
     expect(dueInfo(task({ dueDate: '2026-12-08' }), late, EN)).toEqual({
       text: "Due tomorrow, won't be finished in time",
       warn: true,
     });
-    const urgent = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: [], lastMissed: null } });
+    const urgent = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: [], lastMissed: null, busy: [] } });
     expect(dueInfo(task({ dueDate: '2026-12-08' }), urgent, EN)).toEqual({
       text: 'Due tomorrow, moved to the front',
       warn: false,
@@ -128,6 +128,7 @@ describe('notices on the Plan tab', () => {
     urgent: [],
     late,
     lastMissed: null,
+      busy: [],
   });
 
   it('finds the one-off tasks that found no room, and how much of each', () => {

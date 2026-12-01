@@ -332,6 +332,8 @@ export async function importSqlite(
       urgent: oldPlan.urgent.filter(known).map((id) => taskIds.get(id)!),
       late: oldPlan.late.filter(known).map((id) => taskIds.get(id)!),
       lastMissed: oldPlan.lastMissed,
+      // The old database kept no busy time; the first plan fills it in.
+      busy: [],
     };
     const settings = {
       zone: pick('zone', options.defaultZone ?? config.defaultZone),

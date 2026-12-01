@@ -9,9 +9,16 @@ import { useMarkBlock } from "@/components/plan/useMarkBlock";
 import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
-import { dayKey, dayName, dur, longDay, weekColor } from "@/lib/format";
+import {
+  dayKey,
+  dayName,
+  dur,
+  longDay,
+  minuteOfDay,
+  weekColor
+} from "@/lib/format";
 import { blockMinutes, finishesTask, laterChoices } from "@/lib/mark";
-import { daySections } from "@/lib/plan";
+import { busyText, daySections, type PlanSection } from "@/lib/plan";
 import { blockNames } from "@/lib/wording";
 import type { Block, Task } from "@/types/api";
 
@@ -111,6 +118,26 @@ export default function PlanPage() {
     />
   );
 
+  // What a stretch of hours holds, in time order: its blocks, and the
+  // calendar's busy time, which is why nothing is planned there.
+  const held = (s: PlanSection) =>
+    [
+      ...s.blocks.map((b) => ({
+        at: minuteOfDay(b.start, zone),
+        node: card(b)
+      })),
+      ...s.busy.map((span) => ({
+        at: span.a,
+        node: (
+          <p key={`busy-${span.a}`} className="hoursbusy">
+            {`Busy on your calendar, ${busyText(span)}`}
+          </p>
+        )
+      }))
+    ]
+      .sort((x, y) => x.at - y.at)
+      .map((x) => x.node);
+
   return (
     <>
       <h1>{longDay(S.now, zone)}</h1>
@@ -138,20 +165,26 @@ export default function PlanPage() {
               {`${name} `}
               <span>{date}</span>
             </h2>
-            {daySections(day.blocks, S.hours, day.key, S.now, zone).map(
-              (s) =>
-                s.range ? (
-                  <HoursBox
-                    key={`${s.range.start}-${s.range.end}-${s.range.name}`}
-                    range={s.range}
-                    color={weekColor(names, s.range.name)}
-                    empty={!s.blocks.length}
-                  >
-                    {s.blocks.map(card)}
-                  </HoursBox>
-                ) : (
-                  s.blocks.map(card)
-                )
+            {daySections(
+              day.blocks,
+              S.hours,
+              day.key,
+              S.now,
+              zone,
+              S.plan.busy
+            ).map((s) =>
+              s.range ? (
+                <HoursBox
+                  key={`${s.range.start}-${s.range.end}-${s.range.name}`}
+                  range={s.range}
+                  color={weekColor(names, s.range.name)}
+                  empty={!s.blocks.length}
+                >
+                  {held(s)}
+                </HoursBox>
+              ) : (
+                s.blocks.map(card)
+              )
             )}
           </section>
         );

@@ -124,6 +124,7 @@ describe('what found no room', () => {
         urgent: [],
         late: [],
         lastMissed: null,
+      busy: [],
         unscheduled: [
           { taskId: 'a', minutes: 240 },
           { taskId: 'c', minutes: 300 },

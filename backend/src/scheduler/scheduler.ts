@@ -136,6 +136,17 @@ export function subtract(base: Interval, cuts: Interval[]): Interval[] {
   return pieces;
 }
 
+/** The same time as non-overlapping intervals in time order: ones that overlap or touch are joined. */
+export function merged(intervals: Interval[]): Interval[] {
+  const out: Interval[] = [];
+  for (const i of [...intervals].sort((a, b) => a.start - b.start)) {
+    const last = out.at(-1);
+    if (last && i.start <= last.end) last.end = Math.max(last.end, i.end);
+    else if (i.end > i.start) out.push({ start: i.start, end: i.end });
+  }
+  return out;
+}
+
 /**
  * The parts of a window that work may be planned into: what is left once busy
  * time is taken out and the window's free time is set aside. The free time is
