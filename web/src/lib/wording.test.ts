@@ -260,6 +260,29 @@ describe('habits', () => {
         EN
       )
     ).toEqual(['This week: 1 h 30 min of 5 h', 'No room for 45 min of it this week']);
+    // Four days a week with room for three: one is unscheduled, not the week.
+    const days = { kind: 'days' as const, daysPerWeek: 4, sessionMin: 60 };
+    const week = { ...p, weekTargetMin: 240, nextStart: next };
+    expect(
+      habitStatus(habit({ ...days, progress: { ...week, noRoomMin: 60 } }), NOW, LA, EN)
+    ).toEqual(['This week: 0 of 4 days', '1 of 4 days unscheduled this week, next Today 9:00 AM']);
+    expect(
+      habitStatus(
+        habit({ ...days, progress: { ...week, weekDoneMin: 120, noRoomMin: 60 } }),
+        NOW,
+        LA,
+        EN
+      )[1]
+    ).toBe('1 of 4 days unscheduled this week, next Today 9:00 AM');
+    // None of what is left fits: the week is out of room.
+    expect(
+      habitStatus(
+        habit({ ...days, progress: { ...week, nextStart: null, weekDoneMin: 120, noRoomMin: 120 } }),
+        NOW,
+        LA,
+        EN
+      )[1]
+    ).toBe('No room left this week');
     expect(habitStatus(habit({ progress: { ...p, weekTargetMin: 0, current: 'none' } }), NOW, LA, EN)).toEqual([
       'Starts next week',
       'Nothing planned',

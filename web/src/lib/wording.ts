@@ -163,7 +163,16 @@ export function habitStatus(
   }
   const nextAt = p.nextStart ? when(p.nextStart, now, zone, locale) : null;
   let next: string;
-  if (p.noRoomMin > 0) {
+  // Days of a days-a-week habit that found no room, when others still did or
+  // are already done: "No room left" is kept for when none of the rest fits.
+  const missedDays =
+    h.kind === 'days' && p.noRoomMin < p.weekTargetMin - p.weekDoneMin
+      ? Math.ceil(p.noRoomMin / h.sessionMin)
+      : 0;
+  if (missedDays > 0) {
+    next = `${missedDays} of ${plural(Math.round(p.weekTargetMin / h.sessionMin), 'day')} unscheduled ${span}`;
+    if (nextAt) next += `, next ${nextAt}`;
+  } else if (p.noRoomMin > 0) {
     next =
       h.kind === 'hours'
         ? `No room for ${dur(p.noRoomMin)} of it ${span}`
