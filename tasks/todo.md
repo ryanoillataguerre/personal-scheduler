@@ -64,7 +64,7 @@ Branch: `feat/plan-busy-time`. Why: a reserved block showed "Nothing planned" wi
 ## Review
 
 - Web: `npm test`, `npm run lint`, `npm run build` pass.
-- Backend: `npm run lint` and `npm test` pass. `npm run build` and the integration tests need the Prisma client and Docker, which the session this was written in could not get; CI runs both.
+- Backend: `npm run lint` and `npm test` pass. `npm run build` and the integration tests need the Prisma client and Docker, which the session this was written in could not get; CI runs both. The first CI run caught the import test still expecting a plan with no `busy`.
 - Busy time comes from Google's free/busy answer, which has times but no event names, so the line reads "Busy on your calendar, 5:00 PM - 6:00 PM".
 - It shows what the last plan used. If Google could not be reached, that is the last good answer, the same one the plan was built around.
 - A plan saved before this has no busy time until the next replan (at most a heartbeat away).
