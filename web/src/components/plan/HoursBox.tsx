@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { dur } from "@/lib/format";
 import { freeAtStart } from "@/lib/hours";
 import { rangeName, rangeText } from "@/lib/plan";
@@ -7,7 +7,7 @@ import type { HourRange } from "@/types/api";
 /**
  * A stretch of your hours on the Plan tab, holding the blocks planned into
  * it. It carries the color its name has on the Hours tab. Time the hours
- * keep free is marked at the end it is kept at.
+ * keep free is marked at the end it is kept at, as tall as a block that long.
  */
 export function HoursBox({
   range,
@@ -25,7 +25,9 @@ export function HoursBox({
   const name = rangeName(range);
   const span = rangeText(range);
   const kept = range.freeMin ? (
-    <p className="hourskept">{`${dur(range.freeMin)} kept free`}</p>
+    <p className="hourskept" style={{ "--mins": range.freeMin } as CSSProperties}>
+      {`${dur(range.freeMin)} kept free`}
+    </p>
   ) : null;
   const first = freeAtStart(range);
   return (

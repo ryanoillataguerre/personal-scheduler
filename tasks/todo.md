@@ -68,3 +68,25 @@ Branch: `feat/plan-busy-time`. Why: a reserved block showed "Nothing planned" wi
 - Busy time comes from Google's free/busy answer, which has times but no event names, so the line reads "Busy on your calendar, 5:00 PM - 6:00 PM".
 - It shows what the last plan used. If Google could not be reached, that is the last good answer, the same one the plan was built around.
 - A plan saved before this has no busy time until the next replan (at most a heartbeat away).
+
+---
+
+# Plan tab: blocks as tall as the time they take
+
+Branch: `fix/plan-block-proportions`. Why: a block's height was `minutes / 20` rem held between 3.5 and 9, and two lines of text already need 4, so everything up to 80 minutes was the same height and everything past 3 hours was too. A 30 minute block and a 1 hour block looked alike; a 3.5 hour block was barely twice as tall. Busy time and time kept free were one line whatever their length.
+
+## Steps
+
+- [x] 1. One scale, in CSS: `--per-min` (0.1rem a minute, 6rem an hour) times `--mins`, less the gap under the block, so two half hours stack to exactly an hour
+- [x] 2. Blocks, the calendar's busy time and time kept free all set `--mins` and take their height from it
+- [x] 3. Blocks under 45 minutes put the title and length on one line (`shortBlock`), since two lines no longer fit
+- [x] 4. Test for `shortBlock`
+
+## Review
+
+- Web: `npm test`, `npm run lint`, `npm run build` pass.
+- Rendered the day from Ryan's screenshot in headless Chrome with the real components and stylesheet and measured: 30 min 48px, 1 h 96px, 2 h busy 192px, 3 h 30 min 336px, each with its gap. 1.6px a minute throughout.
+- The floor is half an hour's height: a 15 minute block is drawn as tall as a 30 minute one, the least that holds a line of text and a thumb.
+- A block grows past its time when it has more to show: a title that wraps, tags, a deadline, or its buttons (the block under way and one waiting to be marked always show theirs).
+- Not to scale, on purpose: gaps between blocks and hours with nothing planned stay closed up, so an empty afternoon is not a screen of blank space.
+- Not checked on the phone itself: Chrome on Linux has no SF Rounded, so line heights on iOS may differ by a pixel or two.

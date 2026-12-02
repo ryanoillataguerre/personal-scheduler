@@ -49,6 +49,14 @@ function busyOn(
   return out;
 }
 
+/**
+ * Whether a block is too short for its title and length to sit on two lines.
+ * The Plan tab draws time to scale (--per-min in globals.css, 6rem an hour),
+ * and two lines with the gap under them need about 4.4rem, so a block under
+ * 45 minutes puts both on one line.
+ */
+export const shortBlock = (minutes: number): boolean => minutes < 45;
+
 /** What a stretch of hours is called on the Plan tab. */
 export const rangeName = (r: HourRange): string => r.name || 'Open hours';
 
