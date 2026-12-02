@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { BlockCard } from "@/components/plan/BlockCard";
 import { HoursBox } from "@/components/plan/HoursBox";
 import { Notices } from "@/components/plan/Notices";
@@ -24,7 +24,7 @@ import type { Block, Task } from "@/types/api";
 
 /**
  * The Plan tab: the day as a time rail, from today on. Each day's blocks sit
- * inside the hours they were planned into.
+ * inside the hours they were planned into, each as tall as the time it takes.
  */
 export default function PlanPage() {
   const { state: S } = useAppState();
@@ -129,7 +129,11 @@ export default function PlanPage() {
       ...s.busy.map((span) => ({
         at: span.a,
         node: (
-          <p key={`busy-${span.a}`} className="hoursbusy">
+          <p
+            key={`busy-${span.a}`}
+            className="hoursbusy"
+            style={{ "--mins": span.b - span.a } as CSSProperties}
+          >
             {`Busy on your calendar, ${busyText(span)}`}
           </p>
         )

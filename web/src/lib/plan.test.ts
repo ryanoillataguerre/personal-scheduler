@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { busyText, daySections, rangeName, rangeText } from '@/lib/plan';
+import {
+  busyText,
+  daySections,
+  rangeName,
+  rangeText,
+  shortBlock,
+} from '@/lib/plan';
 import type { Block, Hours } from '@/types/api';
 
 const LA = 'America/Los_Angeles';
@@ -120,5 +126,12 @@ describe('what a stretch of hours is called', () => {
   it('says when it runs, to midnight when it runs to the end of the day', () => {
     expect(rangeText({ start: '09:00', end: '12:30' }, EN)).toBe('9:00 AM – 12:30 PM');
     expect(rangeText({ start: '19:00', end: '23:59' }, EN)).toBe('7:00 PM – midnight');
+  });
+});
+
+describe('a block too short for two lines', () => {
+  it('is one under 45 minutes', () => {
+    expect([5, 30, 40, 44].map(shortBlock)).toEqual([true, true, true, true]);
+    expect([45, 60, 210].map(shortBlock)).toEqual([false, false, false]);
   });
 });

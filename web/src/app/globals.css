@@ -73,19 +73,29 @@ button { cursor: pointer; }
 .day:first-of-type { margin-top: 0.5rem; }
 .day > h2 { margin: 0 0 0.5rem; padding-left: var(--rail); }
 .day > h2 span { font-weight: 400; color: var(--muted); }
+.day { --per-min: 0.1rem; --gap: 6px; --floor: calc(30 * var(--per-min) - var(--gap)); }
 .block {
   display: grid; grid-template-columns: var(--rail) 1fr; align-items: stretch;
-  width: 100%; padding: 0; margin: 0 0 6px; border: 0; background: none; text-align: left;
+  width: 100%; padding: 0; margin: 0 0 var(--gap); border: 0; background: none; text-align: left;
 }
 .block .time { padding: 0.55rem 0.6rem 0 0; text-align: right; line-height: 1.2; white-space: nowrap; }
 .block .time b { display: block; font-size: 0.875rem; font-weight: 600; }
 .block .time span { font-size: 0.8125rem; color: var(--muted); }
+/* Time is drawn to scale: a block, busy time or time kept free takes --per-min of height for each of its
+   minutes (--mins), the gap under it included, so an hour is as tall as two half hours. A block is never
+   shorter than half an hour's height (--floor), the least that can be read and tapped, and grows past its
+   time only when it has more to show than fits. */
 .block .body {
   background: var(--surface); border-radius: var(--radius);
   border-left: 6px solid var(--pc); padding: 0.55rem 0.8rem 0.6rem;
-  min-height: var(--h, 3.5rem);
+  min-height: max(var(--floor), calc(var(--mins, 0) * var(--per-min) - var(--gap)));
   display: flex; flex-direction: column; gap: 0.1rem;
 }
+/* A block under 45 minutes has no room for two lines: its title and length share one. */
+.block.short .time { padding-top: 0.3rem; }
+.block.short .body { flex-flow: row wrap; align-items: baseline; align-content: flex-start; column-gap: 0.6rem; padding-block: 0.4rem; }
+.block.short .title { flex: 1; min-width: 0; }
+.block.short :is(.tags, .due, .actions) { flex-basis: 100%; }
 /* A stretch of the day's hours, holding the blocks planned into it. Named hours wear their Hours-tab color. */
 .hoursbox {
   --bc: var(--muted);
@@ -102,7 +112,8 @@ button { cursor: pointer; }
 .hoursfree { margin: 0; padding: 0 0 0.4rem var(--rail); font-size: 0.875rem; color: var(--muted); }
 /* The time these hours keep free, or the calendar has taken: a dashed stand-in where a block would go. */
 .hourskept, .hoursbusy {
-  margin: 0 0 6px var(--rail); padding: 0.4rem 0.8rem; font-size: 0.875rem; color: var(--muted);
+  margin: 0 0 var(--gap) var(--rail); padding: 0.4rem 0.8rem; font-size: 0.875rem; color: var(--muted);
+  min-height: calc(var(--mins, 0) * var(--per-min) - var(--gap));
   border: 1px dashed color-mix(in srgb, var(--bc) 55%, transparent); border-radius: var(--radius);
 }
 .block .title { font-weight: 600; overflow-wrap: anywhere; }

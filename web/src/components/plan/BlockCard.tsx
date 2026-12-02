@@ -3,6 +3,7 @@
 import { useState, CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { TagPills } from "@/components/ui/TagPills";
 import { clockTime, dur } from "@/lib/format";
+import { shortBlock } from "@/lib/plan";
 import { dueInfo } from "@/lib/wording";
 import type { Block, State, Task } from "@/types/api";
 
@@ -56,12 +57,10 @@ export function BlockCard({
     }
   };
 
-  const height = { "--h": `${Math.min(9, Math.max(3.5, mins / 20))}rem` };
-
   return (
     <div
-      className={`block p${t.priority} ${stateClass}`}
-      style={height as CSSProperties}
+      className={`block p${t.priority} ${stateClass}${shortBlock(mins) ? " short" : ""}`}
+      style={{ "--mins": mins } as CSSProperties}
     >
       <div className="time">
         <b>{clockTime(b.start, zone)}</b>
@@ -86,7 +85,7 @@ export function BlockCard({
         <div className="meta">{`${lead}${dur(mins)}`}</div>
         <TagPills tags={t.tags} />
         {due && (
-          <div className={`meta ${due.warn ? "warn" : ""}`}>{due.text}</div>
+          <div className={`meta due ${due.warn ? "warn" : ""}`}>{due.text}</div>
         )}
         {showActions && (
           <div className="actions">
