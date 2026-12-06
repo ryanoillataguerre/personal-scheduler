@@ -1,7 +1,7 @@
 import { BadRequestError } from '../utils/errors/index.js';
 import { asRecord } from '../utils/validation.js';
 
-/** The body of POST /auth/google/callback. */
+/** The body of POST /auth/:provider/callback. */
 export function parseCallback(body: unknown): {
   code: string;
   connect: boolean;

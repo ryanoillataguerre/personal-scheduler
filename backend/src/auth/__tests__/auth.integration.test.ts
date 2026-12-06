@@ -4,16 +4,17 @@ import { randomUUID } from 'node:crypto';
 import {
   addTask,
   cleanUp,
-  FakeGoogle,
+  FakeOAuth,
   makeUser,
   track,
 } from '../../__tests__/helpers.js';
-import GoogleService from '../../google/service.js';
 import UsersService from '../../users/service.js';
+import CalendarService from '../../calendar/service.js';
 import {
   BadRequestError,
   ForbiddenError,
   NotInvitedError,
+  WrongProviderError,
 } from '../../utils/errors/index.js';
 import dbClient from '../../utils/prisma.js';
 import AuthService, { hashToken, SESSION_MS, TOUCH_MS } from '../service.js';
@@ -35,6 +36,8 @@ beforeAll(() => {
   // So that a stored calendar connection counts as connected.
   process.env.GOOGLE_CLIENT_ID = 'test-client-id';
   process.env.GOOGLE_CLIENT_SECRET = 'test-client-secret';
+  process.env.MICROSOFT_CLIENT_ID = 'test-ms-client-id';
+  process.env.MICROSOFT_CLIENT_SECRET = 'test-ms-client-secret';
 });
 afterEach(() => {
   if (before === undefined) delete process.env.OWNER_EMAIL;
@@ -49,7 +52,7 @@ after(async () => {
 const T0 = Date.parse('2026-12-01T10:00:00Z');
 
 test('an invited address gets an account with default settings, once', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('friend');
   await invite(email);
@@ -81,7 +84,7 @@ test('an invited address gets an account with default settings, once', async () 
 
   // The calendar came with it.
   assert.deepEqual([first.calendarConnected, first.reconsent], [true, false]);
-  const account = await dbClient.googleAccount.findUniqueOrThrow({
+  const account = await dbClient.calendarAccount.findUniqueOrThrow({
     where: { userId: user.id },
   });
   assert.deepEqual(account.tokens, {
@@ -94,7 +97,7 @@ test('an invited address gets an account with default settings, once', async () 
   // address at Google has changed since.
   google.person('code-2', {
     email: address('renamed'),
-    sub: `sub-${email}`,
+    id: `sub-${email}`,
     refresh: false,
   });
   const again = await auth.signIn('code-2', {}, T0);
@@ -102,7 +105,7 @@ test('an invited address gets an account with default settings, once', async () 
   assert.notEqual(again.token, first.token);
   assert.equal(await dbClient.session.count({ where: { userId: user.id } }), 2);
   // Google sent no refresh token this time. The one from before is kept.
-  const merged = await dbClient.googleAccount.findUniqueOrThrow({
+  const merged = await dbClient.calendarAccount.findUniqueOrThrow({
     where: { userId: user.id },
   });
   assert.deepEqual(
@@ -117,7 +120,7 @@ test('an invited address gets an account with default settings, once', async () 
 });
 
 test('an address that is not on the list gets nothing, and the grant is handed back', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('stranger');
   google.person('code', { email });
@@ -139,7 +142,7 @@ test('an address that is not on the list gets nothing, and the grant is handed b
 });
 
 test('an address Google has not verified is refused, invited or not', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('unverified');
   await invite(email);
@@ -159,7 +162,7 @@ test('an address Google has not verified is refused, invited or not', async () =
 });
 
 test('a code Google does not accept is a plain failure', async () => {
-  const auth = new AuthService(dbClient, new FakeGoogle());
+  const auth = new AuthService(dbClient, new FakeOAuth());
   await assert.rejects(
     auth.signIn('made-up'),
     (e: Error) =>
@@ -169,13 +172,13 @@ test('a code Google does not accept is a plain failure', async () => {
 });
 
 test('the owner claims the data from before there was sign-in', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('owner');
   // The owner's row as it is at cutover: an address, data, and no Google id.
   const owner = await makeUser(undefined, email);
   const taskId = await addTask(owner, 'From before', 60);
-  await dbClient.googleAccount.create({
+  await dbClient.calendarAccount.create({
     data: {
       userId: owner,
       tokens: { refresh_token: 'old-refresh' },
@@ -196,7 +199,7 @@ test('the owner claims the data from before there was sign-in', async () => {
   const task = await dbClient.task.findUniqueOrThrow({ where: { id: taskId } });
   assert.equal(task.userId, owner);
   // Their calendar connection carries over, with the calendar Dayloop made.
-  const account = await dbClient.googleAccount.findUniqueOrThrow({
+  const account = await dbClient.calendarAccount.findUniqueOrThrow({
     where: { userId: owner },
   });
   assert.deepEqual(
@@ -210,7 +213,7 @@ test('the owner claims the data from before there was sign-in', async () => {
   assert.equal(await new UsersService().isOwner(owner), true);
 
   // Nobody else can take an account that already has a Google id.
-  google.person('thief', { email, sub: 'someone-else' });
+  google.person('thief', { email, id: 'someone-else' });
   await assert.rejects(auth.signIn('thief'), NotInvitedError);
 });
 
@@ -223,7 +226,7 @@ test('the owner needs no invite, and becomes the owner on first sign-in', async 
   await assert.rejects(
     dbClient.$transaction(async (tx) => {
       await tx.user.deleteMany({});
-      const google = new FakeGoogle();
+      const google = new FakeOAuth();
       const auth = new AuthService(tx, google);
       const users = new UsersService(tx);
       assert.equal(await users.ownerId(), null);
@@ -242,7 +245,7 @@ test('the owner needs no invite, and becomes the owner on first sign-in', async 
 });
 
 test('signing in again from the same browser ends the session it had', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('twice');
   await invite(email);
@@ -259,7 +262,7 @@ test('signing in again from the same browser ends the session it had', async () 
 });
 
 test('without the calendar boxes ticked, sign-in still works and nothing is stored', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('unticked');
   await invite(email);
@@ -272,12 +275,12 @@ test('without the calendar boxes ticked, sign-in still works and nothing is stor
     [result.calendarConnected, result.reconsent],
     [false, false]
   );
-  assert.equal(await new GoogleService().connected(result.userId), false);
+  assert.equal(await new CalendarService().connected(result.userId), false);
   assert.ok(await auth.resolve(result.token));
 });
 
 test('with no refresh token to store, the person is sent through consent once more', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('norefresh');
   await invite(email);
@@ -287,22 +290,22 @@ test('with no refresh token to store, the person is sent through consent once mo
   const first = await auth.signIn('first');
   track(first.userId);
   assert.deepEqual([first.calendarConnected, first.reconsent], [false, true]);
-  assert.equal(await new GoogleService().connected(first.userId), false);
+  assert.equal(await new CalendarService().connected(first.userId), false);
 
   const second = await auth.signIn('second');
   assert.deepEqual([second.calendarConnected, second.reconsent], [true, false]);
-  assert.equal(await new GoogleService().connected(first.userId), true);
+  assert.equal(await new CalendarService().connected(first.userId), true);
 });
 
 test('a disconnected calendar stays disconnected until Connect', async () => {
-  const google = new FakeGoogle();
+  const google = new FakeOAuth();
   const auth = new AuthService(dbClient, google);
   const email = address('disconnect');
   await invite(email);
   google.person('code', { email });
   const { userId } = await auth.signIn('code');
   track(userId);
-  const calendar = new GoogleService();
+  const calendar = new CalendarService();
   assert.equal(await calendar.connected(userId), true);
 
   await calendar.disconnect(userId);
@@ -415,7 +418,7 @@ test('sessions that have ended are cleared out', async () => {
 });
 
 test('a sign-in starts with a random state and the Google page to go to', () => {
-  const auth = new AuthService(dbClient, new FakeGoogle());
+  const auth = new AuthService(dbClient, new FakeOAuth());
   const a = auth.start(false);
   const b = auth.start(true);
   assert.match(a.state, /^[0-9a-f]{32}$/);
@@ -425,4 +428,152 @@ test('a sign-in starts with a random state and the Google page to go to', () => 
     `https://accounts.google.test/auth?state=${a.state}&consent=false`
   );
   assert.match(b.url, /consent=true$/);
+});
+
+// Microsoft. Its id is "tenant id:object id", and it is kept in microsoftId.
+
+/** A Google and a Microsoft that are both fakes, and the service using them. */
+const twoFakes = () => {
+  const google = new FakeOAuth('google');
+  const microsoft = new FakeOAuth('microsoft');
+  return {
+    google,
+    microsoft,
+    auth: new AuthService(dbClient, google, microsoft),
+  };
+};
+
+test('an invited address signs in with Microsoft, and its calendar is at Microsoft', async () => {
+  const { microsoft, auth } = twoFakes();
+  const email = address('outlook');
+  await invite(email);
+  microsoft.person('ms-1', { email, id: 'tenant:object-1', name: 'Out Look' });
+
+  const first = await auth.signIn('ms-1', { provider: 'microsoft' }, T0);
+  track(first.userId);
+  const user = await dbClient.user.findUniqueOrThrow({
+    where: { id: first.userId },
+  });
+  assert.deepEqual(
+    [user.email, user.displayName, user.microsoftId, user.googleSub],
+    [email, 'Out Look', 'tenant:object-1', null]
+  );
+  assert.deepEqual([first.calendarConnected, first.reconsent], [true, false]);
+  const calendar = new CalendarService();
+  assert.equal(await calendar.provider(user.id), 'microsoft');
+  assert.equal(await calendar.connected(user.id), true);
+  assert.deepEqual(await calendar.grant(user.id), {
+    provider: 'microsoft',
+    token: 'refresh-ms-1',
+  });
+
+  // Again, by Microsoft's id, whatever the address says now.
+  microsoft.person('ms-2', { email: address('moved'), id: 'tenant:object-1' });
+  const again = await auth.signIn('ms-2', { provider: 'microsoft' }, T0);
+  assert.equal(again.userId, first.userId);
+  assert.deepEqual(microsoft.revoked, []);
+});
+
+test('an address has one way in: the other provider is turned away and told which', async () => {
+  const { google, microsoft, auth } = twoFakes();
+  const viaGoogle = address('via-google');
+  const viaMicrosoft = address('via-microsoft');
+  await invite(viaGoogle);
+  await invite(viaMicrosoft);
+  google.person('g', { email: viaGoogle });
+  microsoft.person('m', { email: viaMicrosoft, id: 'tenant:m' });
+  track((await auth.signIn('g')).userId);
+  track((await auth.signIn('m', { provider: 'microsoft' })).userId);
+
+  // The same people, through the other door.
+  microsoft.person('m-for-g', { email: viaGoogle, id: 'tenant:other' });
+  google.person('g-for-m', { email: viaMicrosoft });
+  await assert.rejects(
+    auth.signIn('m-for-g', { provider: 'microsoft' }),
+    (e: Error) =>
+      e instanceof WrongProviderError &&
+      e.code === 403 &&
+      e.name === 'WrongProvider' &&
+      (e.details as { provider: string }).provider === 'google'
+  );
+  await assert.rejects(
+    auth.signIn('g-for-m'),
+    (e: Error) =>
+      e instanceof WrongProviderError &&
+      (e.details as { provider: string }).provider === 'microsoft'
+  );
+  // Neither account changed, and each grant was handed back where it came from.
+  const a = await dbClient.user.findUniqueOrThrow({
+    where: { email: viaGoogle },
+  });
+  const b = await dbClient.user.findUniqueOrThrow({
+    where: { email: viaMicrosoft },
+  });
+  assert.deepEqual([a.googleSub, a.microsoftId], [`sub-${viaGoogle}`, null]);
+  assert.deepEqual([b.googleSub, b.microsoftId], [null, 'tenant:m']);
+  assert.deepEqual(microsoft.revoked, ['access-m-for-g']);
+  assert.deepEqual(google.revoked, ['access-g-for-m']);
+});
+
+test('data from before there was sign-in is claimed through Google only', async () => {
+  const { microsoft, auth } = twoFakes();
+  const email = address('legacy');
+  const legacy = await makeUser(undefined, email);
+  microsoft.person('m', { email, id: 'tenant:legacy' });
+
+  await assert.rejects(
+    auth.signIn('m', { provider: 'microsoft' }),
+    (e: Error) =>
+      e instanceof WrongProviderError &&
+      (e.details as { provider: string }).provider === 'google'
+  );
+  const user = await dbClient.user.findUniqueOrThrow({ where: { id: legacy } });
+  assert.deepEqual([user.googleSub, user.microsoftId], [null, null]);
+});
+
+test('a Microsoft address that is not verified is refused, before anything else is said', async () => {
+  const { google, microsoft, auth } = twoFakes();
+  const email = address('unverified-ms');
+  await invite(email);
+  // Even for an address that already signs in with Google: an unverified
+  // claim to it learns nothing about it.
+  google.person('g', { email });
+  track((await auth.signIn('g')).userId);
+  microsoft.person('m', { email, id: 'tenant:x', verified: false });
+
+  await assert.rejects(
+    auth.signIn('m', { provider: 'microsoft' }),
+    (e: Error) =>
+      e instanceof ForbiddenError &&
+      !(e instanceof WrongProviderError) &&
+      e.message === 'Sign-in did not work with this Microsoft account.'
+  );
+  assert.equal(
+    await dbClient.user.count({ where: { microsoftId: 'tenant:x' } }),
+    0
+  );
+  assert.deepEqual(microsoft.revoked, ['access-m']);
+});
+
+test('a Microsoft address not on the list gets nothing', async () => {
+  const { microsoft, auth } = twoFakes();
+  const email = address('ms-stranger');
+  microsoft.person('m', { email, id: 'tenant:stranger' });
+  await assert.rejects(
+    auth.signIn('m', { provider: 'microsoft' }),
+    NotInvitedError
+  );
+  assert.equal(
+    await dbClient.user.count({ where: { microsoftId: 'tenant:stranger' } }),
+    0
+  );
+});
+
+test('a sign-in starts at the provider it names', () => {
+  const { auth } = twoFakes();
+  const { url, state } = auth.start(false, 'microsoft');
+  assert.equal(
+    url,
+    `https://accounts.microsoft.test/auth?state=${state}&consent=false`
+  );
 });

@@ -84,11 +84,16 @@ function routes(stack: Layer[], prefix = ''): [string, string][] {
 
 test('no route but sign-in answers without a session', async () => {
   const all = routes(baseRouter.stack as unknown as Layer[]);
-  const open = all.filter(([, path]) => path.startsWith('/auth/google/'));
-  const closed = all.filter(([, path]) => !path.startsWith('/auth/google/'));
+  const isOpen = (path: string) =>
+    path === '/auth/providers' || /^\/auth\/(google|microsoft)\//.test(path);
+  const open = all.filter(([, path]) => isOpen(path));
+  const closed = all.filter(([, path]) => !isOpen(path));
   assert.deepEqual(open, [
+    ['GET', '/auth/providers'],
     ['GET', '/auth/google/start'],
     ['POST', '/auth/google/callback'],
+    ['GET', '/auth/microsoft/start'],
+    ['POST', '/auth/microsoft/callback'],
   ]);
   // A sample, to be sure the walk above really finds the routes.
   for (const route of [
@@ -97,7 +102,7 @@ test('no route but sign-in answers without a session', async () => {
     'DELETE /users/me',
     'GET /invites',
     'POST /backups',
-    'POST /google/disconnect',
+    'POST /calendar/disconnect',
     'GET /auth/sessions',
   ]) {
     assert.ok(
@@ -502,4 +507,66 @@ test('starting a sign-in gives a Google address that asks for the calendar and c
     [empty.status, empty.body.error.message],
     [400, 'Sign-in did not work. Try again.']
   );
+});
+
+test('starting a Microsoft sign-in gives an address that asks for the calendar and comes back here', async () => {
+  // Not set up yet: no button, and a start says what to set.
+  delete process.env.MICROSOFT_CLIENT_ID;
+  delete process.env.MICROSOFT_CLIENT_SECRET;
+  assert.deepEqual((await api.call('GET', '/auth/providers')).body, {
+    data: { google: true, microsoft: false },
+  });
+  const unset = await api.call('GET', '/auth/microsoft/start');
+  assert.equal(unset.status, 400);
+  assert.match(unset.body.error.message, /MICROSOFT_CLIENT_ID/);
+
+  process.env.MICROSOFT_CLIENT_ID = 'ms-client-id';
+  process.env.MICROSOFT_CLIENT_SECRET = 'ms-client-secret';
+  try {
+    assert.deepEqual((await api.call('GET', '/auth/providers')).body, {
+      data: { google: true, microsoft: true },
+    });
+    const res = await api.call('GET', '/auth/microsoft/start');
+    assert.equal(res.status, 200);
+    const url = new URL(res.body.data.url);
+    assert.equal(
+      `${url.origin}${url.pathname}`,
+      'https://login.microsoftonline.com/common/oauth2/v2.0/authorize'
+    );
+    const q = url.searchParams;
+    assert.equal(q.get('client_id'), 'ms-client-id');
+    assert.equal(q.get('response_type'), 'code');
+    assert.equal(q.get('state'), res.body.data.state);
+    assert.equal(
+      q.get('redirect_uri'),
+      'https://dayloop.example/oauth/callback'
+    );
+    assert.equal(q.get('prompt'), 'select_account');
+    assert.deepEqual(q.get('scope')!.split(' ').sort(), [
+      'email',
+      'https://graph.microsoft.com/Calendars.ReadWrite',
+      'offline_access',
+      'openid',
+      'profile',
+    ]);
+    // The secret never goes to the browser.
+    assert.ok(!res.body.data.url.includes('ms-client-secret'));
+
+    const again = await api.call('GET', '/auth/microsoft/start?consent=1');
+    assert.equal(
+      new URL(again.body.data.url).searchParams.get('prompt'),
+      'consent'
+    );
+
+    const empty = await api.call('POST', '/auth/microsoft/callback', {
+      body: {},
+    });
+    assert.deepEqual(
+      [empty.status, empty.body.error.message],
+      [400, 'Sign-in did not work. Try again.']
+    );
+  } finally {
+    delete process.env.MICROSOFT_CLIENT_ID;
+    delete process.env.MICROSOFT_CLIENT_SECRET;
+  }
 });

@@ -1,7 +1,9 @@
 import { Prisma, User } from '@prisma/client';
-import { googleOAuth, type GoogleOAuth } from '../google/oauth.js';
-import GoogleService from '../google/service.js';
+import type { OAuthProvider } from '../auth/oauth.js';
+import CalendarService from '../calendar/service.js';
+import { googleOAuth } from '../google/oauth.js';
 import { DEFAULT_HOURS } from '../hours/hours.js';
+import { microsoftOAuth } from '../microsoft/oauth.js';
 import { config } from '../utils/env.js';
 import { ForbiddenError, NotFoundError } from '../utils/errors/index.js';
 import logger from '../utils/logger.js';
@@ -25,7 +27,8 @@ export interface MemberDto {
 class UsersService {
   constructor(
     private db: Db = dbClient,
-    private google: GoogleOAuth = googleOAuth
+    private google: OAuthProvider = googleOAuth,
+    private microsoft: OAuthProvider = microsoftOAuth
   ) {}
 
   /** Add a user, with settings and the default working hours. */
@@ -34,6 +37,7 @@ class UsersService {
       email?: string | null;
       displayName?: string | null;
       googleSub?: string | null;
+      microsoftId?: string | null;
       zone?: string;
     } = {}
   ): Promise<User> {
@@ -42,6 +46,7 @@ class UsersService {
         email: input.email?.trim().toLowerCase() || null,
         displayName: input.displayName ?? null,
         googleSub: input.googleSub ?? null,
+        microsoftId: input.microsoftId ?? null,
         settings: {
           create: {
             zone: input.zone ?? config.defaultZone,
@@ -73,8 +78,13 @@ class UsersService {
     // that address then claims the account. Without this, the owner would
     // land on a new, empty account, and the old address could claim the data.
     // An account that has signed in is never touched: it belongs to its
-    // Google id.
-    if (email && !first.googleSub && first.email !== email) {
+    // Google or Microsoft id.
+    if (
+      email &&
+      !first.googleSub &&
+      !first.microsoftId &&
+      first.email !== email
+    ) {
       await this.db.user.update({ where: { id: first.id }, data: { email } });
     }
     return first.id;
@@ -135,11 +145,12 @@ class UsersService {
   }
 
   /**
-   * Delete an account and everything in it. Dayloop's grant at Google is
-   * taken back first, as far as that works. The calendar Dayloop made stays
-   * in their Google account. Their invite goes too, so coming back needs a
-   * new one. The owner's account cannot be deleted. Call it under the user's
-   * lock, so it does not land in the middle of a planning run.
+   * Delete an account and everything in it. Dayloop's grant is handed back
+   * first, where the provider has a way to and as far as that works. The
+   * calendar Dayloop made stays in their Google or Microsoft account. Their
+   * invite goes too, so coming back needs a new one. The owner's account
+   * cannot be deleted. Call it under the user's lock, so it does not land in
+   * the middle of a planning run.
    */
   async remove(userId: string): Promise<void> {
     const user = await this.db.user.findUnique({ where: { id: userId } });
@@ -149,12 +160,14 @@ class UsersService {
         "The owner's account cannot be deleted from the app."
       );
     }
-    const token = await new GoogleService(this.db).revocableToken(userId);
-    if (token) {
+    const grant = await new CalendarService(this.db).grant(userId);
+    if (grant) {
       try {
-        await this.google.revoke(token);
+        await this[grant.provider].revoke(grant.token);
       } catch (e) {
-        logger.warn(`Revoking a Google grant failed: ${(e as Error).message}`);
+        logger.warn(
+          `Revoking a ${grant.provider} grant failed: ${(e as Error).message}`
+        );
       }
     }
     await withTx(this.db, async (tx) => {
@@ -164,7 +177,7 @@ class UsersService {
         await tx.invite.deleteMany({ where: { email: user.email } });
       }
     });
-    GoogleService.forget(userId);
+    CalendarService.forget(userId);
   }
 
   /**

@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
+import { configured, redirectUri } from '../auth/oauth.js';
 import BackupsService from '../backups/service.js';
-import GoogleService, { CalendarInfo } from '../google/service.js';
+import CalendarService from '../calendar/service.js';
 import HabitsService from '../habits/service.js';
 import { toHabitDto } from '../habits/types.js';
 import { Hours, upgradeHours } from '../hours/hours.js';
@@ -72,17 +73,10 @@ class StateService {
       orderBy: { start: 'asc' },
     });
 
-    const google = new GoogleService(this.db);
-    const connected = await google.connected(userId);
-    let calendars: CalendarInfo[] = [];
-    let calendarError: string | null = null;
-    if (connected) {
-      try {
-        calendars = await google.listCalendars(userId);
-      } catch (e) {
-        calendarError = (e as Error).message;
-      }
-    }
+    const calendar = new CalendarService(this.db);
+    const provider = await calendar.provider(userId);
+    const connected = await calendar.connected(userId);
+    const calendars = connected ? await calendar.listCalendars(userId) : [];
 
     const isOwner = await new UsersService(this.db).isOwner(userId);
     const user = await this.db.user.findUniqueOrThrow({
@@ -107,12 +101,13 @@ class StateService {
       hours: upgradeHours(row.hours as unknown as Hours),
       settings,
       plan,
-      google: {
-        configured: GoogleService.configured(),
+      calendar: {
+        provider,
+        configured: configured(provider),
         connected,
-        error: GoogleService.error(userId) ?? calendarError,
+        error: CalendarService.error(userId),
         calendars,
-        redirectUri: GoogleService.redirectUri(),
+        redirectUri: redirectUri(),
       },
       // Backups describe the server, not one person's plan.
       backup: isOwner ? new BackupsService().status() : null,

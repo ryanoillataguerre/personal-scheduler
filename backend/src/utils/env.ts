@@ -50,6 +50,13 @@ export const config = {
   get googleClientSecret(): string {
     return process.env.GOOGLE_CLIENT_SECRET || '';
   },
+  /** From the app registration in Microsoft Entra. Optional: see README. */
+  get microsoftClientId(): string {
+    return process.env.MICROSOFT_CLIENT_ID || '';
+  },
+  get microsoftClientSecret(): string {
+    return process.env.MICROSOFT_CLIENT_SECRET || '';
+  },
   /** Name of the calendar Dayloop creates for its blocks. */
   get calendarName(): string {
     return process.env.CALENDAR_NAME || 'Dayloop';
@@ -74,12 +81,30 @@ export const config = {
 /**
  * The settings sign-in cannot work without, that are not set. Production
  * refuses to start while any is missing: nobody could ever sign in.
+ *
+ * People sign in with Google or Microsoft, so one of the two clients is
+ * enough. Half of one, an id without its secret, is a mistake and is named.
+ * With neither, Google's are named: it is the usual one.
  */
-export const missingForSignIn = (): string[] =>
-  [
-    ['OWNER_EMAIL', config.ownerEmail],
-    ['GOOGLE_CLIENT_ID', config.googleClientId],
-    ['GOOGLE_CLIENT_SECRET', config.googleClientSecret],
-  ]
-    .filter(([, value]) => !value)
-    .map(([name]) => name as string);
+export const missingForSignIn = (): string[] => {
+  const pairs = [
+    [
+      ['GOOGLE_CLIENT_ID', config.googleClientId],
+      ['GOOGLE_CLIENT_SECRET', config.googleClientSecret],
+    ],
+    [
+      ['MICROSOFT_CLIENT_ID', config.microsoftClientId],
+      ['MICROSOFT_CLIENT_SECRET', config.microsoftClientSecret],
+    ],
+  ];
+  const unset = (settings: string[][]) =>
+    settings.filter(([, value]) => !value).map(([name]) => name);
+  const half = pairs.filter((p) => unset(p).length === 1);
+  const whole = pairs.filter((p) => unset(p).length === 0);
+  const clients = half.length
+    ? half.flatMap(unset)
+    : whole.length
+      ? []
+      : unset(pairs[0]);
+  return [...(config.ownerEmail ? [] : ['OWNER_EMAIL']), ...clients];
+};

@@ -1,24 +1,37 @@
-// Who is asking: Google sign-in, and the sessions that remember it.
+// Who is asking: signing in with Google or Microsoft, and the sessions that
+// remember it.
 import type { User } from '@prisma/client';
 import crypto from 'node:crypto';
-import type { Credentials } from 'google-auth-library';
-import {
-  googleOAuth,
-  type GoogleIdentity,
-  type GoogleOAuth,
-  type GoogleSignIn,
-} from '../google/oauth.js';
-import GoogleService from '../google/service.js';
+import CalendarService from '../calendar/service.js';
+import { googleOAuth } from '../google/oauth.js';
+import { microsoftOAuth } from '../microsoft/oauth.js';
 import UsersService from '../users/service.js';
 import { config } from '../utils/env.js';
 import {
   BadRequestError,
   ForbiddenError,
   NotInvitedError,
+  WrongProviderError,
 } from '../utils/errors/index.js';
 import logger from '../utils/logger.js';
 import dbClient, { Db, withTx } from '../utils/prisma.js';
+import {
+  PROVIDER_NAMES,
+  type Identity,
+  type OAuthProvider,
+  type Provider,
+  type SignIn,
+  type Tokens,
+} from './oauth.js';
 import type { SessionDto, SignInResult } from './types.js';
+
+/** A provider's id for an account, as the column that holds it. */
+const idColumn = (provider: Provider, id: string) =>
+  provider === 'google' ? { googleSub: id } : { microsoftId: id };
+
+/** The provider an account signs in with, or null before it has signed in at all. */
+const signsInWith = (user: User): Provider | null =>
+  user.microsoftId ? 'microsoft' : user.googleSub ? 'google' : null;
 
 const HOUR = 3_600_000;
 /** A session ends this long after it was last used. */
@@ -34,23 +47,31 @@ export const hashToken = (token: string): string =>
   crypto.createHash('sha256').update(token).digest('hex');
 
 class AuthService {
+  private oauth: Record<Provider, OAuthProvider>;
+
   constructor(
     private db: Db = dbClient,
-    private google: GoogleOAuth = googleOAuth
-  ) {}
-
-  /**
-   * Begin a sign-in: the Google page to go to, and a random `state` that the
-   * web app keeps in a cookie and checks when Google sends the person back.
-   */
-  start(consent: boolean): { url: string; state: string } {
-    const state = crypto.randomBytes(16).toString('hex');
-    return { url: this.google.authUrl(state, consent), state };
+    google: OAuthProvider = googleOAuth,
+    microsoft: OAuthProvider = microsoftOAuth
+  ) {
+    this.oauth = { google, microsoft };
   }
 
   /**
-   * Finish a sign-in with the code Google sent back. Finds the account or
-   * creates it, keeps the calendar tokens, and opens a session.
+   * Begin a sign-in: the provider's page to go to, and a random `state` that
+   * the web app keeps in a cookie and checks when the person is sent back.
+   */
+  start(
+    consent: boolean,
+    provider: Provider = 'google'
+  ): { url: string; state: string } {
+    const state = crypto.randomBytes(16).toString('hex');
+    return { url: this.oauth[provider].authUrl(state, consent), state };
+  }
+
+  /**
+   * Finish a sign-in with the code the provider sent back. Finds the account
+   * or creates it, keeps the calendar tokens, and opens a session.
    *
    * `connect` is set when this sign-in was started from "Connect" in
    * Settings: it turns calendar use back on after a disconnect.
@@ -58,6 +79,8 @@ class AuthService {
   async signIn(
     code: string,
     opts: {
+      /** Google unless said otherwise. */
+      provider?: Provider;
       connect?: boolean;
       userAgent?: string | null;
       /** The token of the session this browser had, if any. It is ended. */
@@ -65,26 +88,37 @@ class AuthService {
     } = {},
     now = Date.now()
   ): Promise<SignInResult> {
-    let signIn: GoogleSignIn;
+    const provider = opts.provider ?? 'google';
+    const name = PROVIDER_NAMES[provider];
+    let signIn: SignIn;
     try {
-      signIn = await this.google.exchange(code);
+      signIn = await this.oauth[provider].exchange(code);
     } catch (e) {
       // The message only. The error object holds the request, code included.
-      logger.warn(`Google sign-in failed: ${(e as Error).message}`);
+      logger.warn(`${name} sign-in failed: ${(e as Error).message}`);
       throw new BadRequestError('Sign-in did not work. Try again.');
     }
     const { identity, tokens, calendarGranted } = signIn;
+    /** Hand back the grant, then say no. */
+    const refuse = async (error: Error): Promise<Error> => {
+      await this.revokeQuietly(provider, tokens);
+      return error;
+    };
 
     if (!identity.emailVerified) {
-      await this.revokeQuietly(tokens);
-      throw new ForbiddenError(
-        'Sign-in did not work with this Google account.'
+      if (provider === 'microsoft') {
+        logger.warn(
+          'A Microsoft sign-in came without a verified address. If it was a work or school account, check that the app registration sends the xms_edov claim (README).'
+        );
+      }
+      throw await refuse(
+        new ForbiddenError(`Sign-in did not work with this ${name} account.`)
       );
     }
-    const user = await this.accountFor(identity);
-    if (!user) {
-      await this.revokeQuietly(tokens);
-      throw new NotInvitedError(identity.email);
+    const user = await this.accountFor(provider, identity);
+    if (!user) throw await refuse(new NotInvitedError(identity.email));
+    if (typeof user === 'string') {
+      throw await refuse(new WrongProviderError(user));
     }
 
     let calendarSync = user.calendarSync;
@@ -97,13 +131,13 @@ class AuthService {
     }
     const useCalendar = calendarGranted && calendarSync;
     const calendarConnected = useCalendar
-      ? await new GoogleService(this.db).saveTokens(user.id, tokens)
+      ? await new CalendarService(this.db).saveTokens(user.id, tokens)
       : false;
 
     const session = await this.createSession(user.id, opts.userAgent, now);
     // The browser's cookie is about to hold the new token, so the session it
-    // held before can never be used again. Going through Google twice, for
-    // consent or to connect the calendar, would otherwise leave one behind.
+    // held before can never be used again. Going through the provider twice,
+    // for consent or to connect the calendar, would otherwise leave one behind.
     if (opts.replaces) {
       await this.db.session.deleteMany({
         where: { tokenHash: hashToken(opts.replaces) },
@@ -118,26 +152,39 @@ class AuthService {
   }
 
   /**
-   * Whose account a Google identity signs in to, or null when there is none
-   * and none may be made. In order:
+   * Whose account an identity signs in to. In order:
    *
-   * 1. The account with this Google id.
-   * 2. An account with this email and no Google id yet: it takes the id.
-   *    This is how the owner claims the data from before there was sign-in.
+   * 1. The account with this provider's id.
+   * 2. An account with this email:
+   *    - one that signs in with the other provider is not this person's way
+   *      in, and the answer is that provider, to tell them so;
+   *    - one with this provider and another id is someone else's: null;
+   *    - one that has never signed in takes the id, through Google only.
+   *      This is how the owner claims the data from before there was
+   *      sign-in, and that data's calendar is at Google.
    * 3. A new account, for the owner's address or one on the invite list.
+   *
+   * Null when there is none and none may be made.
    */
-  private async accountFor(identity: GoogleIdentity): Promise<User | null> {
-    const { sub, email, name } = identity;
-    const bySub = await this.db.user.findUnique({ where: { googleSub: sub } });
-    if (bySub) return bySub;
+  private async accountFor(
+    provider: Provider,
+    identity: Identity
+  ): Promise<User | Provider | null> {
+    const { id, email, name } = identity;
+    const byId = await this.db.user.findUnique({
+      where: idColumn(provider, id),
+    });
+    if (byId) return byId;
 
     const byEmail = await this.db.user.findUnique({ where: { email } });
     if (byEmail) {
-      // The address is already tied to a different Google account.
-      if (byEmail.googleSub) return null;
+      const theirs = signsInWith(byEmail);
+      if (theirs && theirs !== provider) return theirs;
+      if (theirs) return null; // tied to a different account at this provider
+      if (provider !== 'google') return 'google';
       return this.db.user.update({
         where: { id: byEmail.id },
-        data: { googleSub: sub, displayName: byEmail.displayName ?? name },
+        data: { googleSub: id, displayName: byEmail.displayName ?? name },
       });
     }
 
@@ -149,7 +196,7 @@ class AuthService {
       const created = await new UsersService(tx).create({
         email,
         displayName: name,
-        googleSub: sub,
+        ...idColumn(provider, id),
       });
       if (invite) {
         await tx.invite.update({
@@ -164,14 +211,19 @@ class AuthService {
     return user;
   }
 
-  /** Hand back a grant Google just issued to someone who was turned away. */
-  private async revokeQuietly(tokens: Credentials): Promise<void> {
+  /** Hand back a grant just issued to someone who was turned away. */
+  private async revokeQuietly(
+    provider: Provider,
+    tokens: Tokens
+  ): Promise<void> {
     const token = tokens.access_token ?? tokens.refresh_token;
     if (!token) return;
     try {
-      await this.google.revoke(token);
+      await this.oauth[provider].revoke(token);
     } catch (e) {
-      logger.warn(`Revoking a Google grant failed: ${(e as Error).message}`);
+      logger.warn(
+        `Revoking a ${PROVIDER_NAMES[provider]} grant failed: ${(e as Error).message}`
+      );
     }
   }
 

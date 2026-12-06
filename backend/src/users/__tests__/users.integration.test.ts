@@ -1,7 +1,13 @@
 import { after, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { addTask, cleanUp, makeUser, ZONE } from '../../__tests__/helpers.js';
+import {
+  addTask,
+  cleanUp,
+  FakeOAuth,
+  makeUser,
+  ZONE,
+} from '../../__tests__/helpers.js';
 import { DEFAULT_HOURS } from '../../hours/hours.js';
 import dbClient from '../../utils/prisma.js';
 import UsersService from '../service.js';
@@ -117,4 +123,36 @@ test('the background planner visits only users with something to plan', async ()
   const ids = await users.idsWithWork();
   assert.ok(ids.includes(busy));
   assert.ok(!ids.includes(idle));
+});
+
+test('deleting an account hands its grant back to the provider it came from', async () => {
+  const google = new FakeOAuth('google');
+  const microsoft = new FakeOAuth('microsoft');
+  const service = new UsersService(dbClient, google, microsoft);
+  // Made first, so that on an empty database this one is the owner, whose
+  // account cannot be deleted, and not one of the two below.
+  await makeUser();
+  const viaGoogle = await makeUser();
+  const viaMicrosoft = await makeUser();
+  await dbClient.user.update({
+    where: { id: viaMicrosoft },
+    data: { microsoftId: `tenant:${viaMicrosoft}` },
+  });
+  for (const userId of [viaGoogle, viaMicrosoft]) {
+    await dbClient.calendarAccount.create({
+      data: { userId, tokens: { refresh_token: `r-${userId}` } },
+    });
+  }
+
+  await service.remove(viaMicrosoft);
+  await service.remove(viaGoogle);
+
+  assert.deepEqual(microsoft.revoked, [`r-${viaMicrosoft}`]);
+  assert.deepEqual(google.revoked, [`r-${viaGoogle}`]);
+  assert.equal(
+    await dbClient.user.count({
+      where: { id: { in: [viaGoogle, viaMicrosoft] } },
+    }),
+    0
+  );
 });

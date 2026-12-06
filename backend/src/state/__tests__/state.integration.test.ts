@@ -80,7 +80,8 @@ test("a user's state holds their own data in the shape the app expects", async (
   assert.equal(s.plan.at, NOW);
   assert.equal(s.settings.horizonDays, 14);
   assert.deepEqual(Object.keys(s.hours), ['weekly', 'overrides']);
-  assert.equal(s.google.connected, false);
+  assert.equal(s.calendar.connected, false);
+  assert.equal(s.calendar.provider, 'google');
 
   // Nothing of the other user's is in it.
   const theirTasks = await dbClient.task.findMany({
