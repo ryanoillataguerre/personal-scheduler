@@ -63,7 +63,7 @@ export function InvitesCard({ state: S }: { state: State }) {
   const removeMember = async (m: Member) => {
     const name = m.email ?? "this person";
     const sure = confirm(
-      `Remove ${name} and all their data? Their tasks, habits, hours and history are deleted for good, and they are signed out.\n\nThe Dayloop calendar stays in their Google account.`
+      `Remove ${name} and all their data? Their tasks, habits, hours and history are deleted for good, and they are signed out.\n\nThe Dayloop calendar stays in their Google or Microsoft account.`
     );
     if (!sure) return;
     const ok = await change(
@@ -82,8 +82,9 @@ export function InvitesCard({ state: S }: { state: State }) {
       <h2>People</h2>
       <div className="card">
         <p>
-          Only the Google accounts you add here can sign in. Each person gets
-          their own tasks, hours and calendar. Nobody sees anyone else&apos;s.
+          Only the addresses you add here can sign in, with Google or
+          Microsoft. Each person gets their own tasks, hours and calendar.
+          Nobody sees anyone else&apos;s.
         </p>
         <form className="tagadd" onSubmit={add}>
           <input
@@ -92,8 +93,8 @@ export function InvitesCard({ state: S }: { state: State }) {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            aria-label="Google address to invite"
-            placeholder="name@gmail.com"
+            aria-label="Address to invite"
+            placeholder="name@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
@@ -102,8 +103,9 @@ export function InvitesCard({ state: S }: { state: State }) {
           </button>
         </form>
         <p className="hint">
-          Use the address of their Google account. Dayloop sends no email: tell
-          them yourself, and give them the link.
+          Use the address of the Google or Microsoft account they will sign in
+          with, such as name@gmail.com or name@outlook.com. Dayloop sends no
+          email: tell them yourself, and give them the link.
         </p>
 
         {waiting.length > 0 && (

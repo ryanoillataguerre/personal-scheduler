@@ -2,9 +2,11 @@
 #   - on its own:    docker compose up -d --build
 #   - under Coolify: Docker Compose build pack, pointed at this file
 # Each ${NAME:-default} can be set in a .env file next to this file, or under
-# Environment Variables in Coolify. Three have no usable default and must be
-# set, or the backend refuses to start: OWNER_EMAIL, GOOGLE_CLIENT_ID and
-# GOOGLE_CLIENT_SECRET. People sign in with Google and nothing else.
+# Environment Variables in Coolify. These have no usable default, and the
+# backend refuses to start without them: OWNER_EMAIL, and the client of at
+# least one way in, GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET or
+# MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET. People sign in with
+# whichever are set.
 services:
   postgres:
     image: postgres:17
@@ -40,13 +42,15 @@ services:
     environment:
       DATABASE_URL: postgres://dayloop:${POSTGRES_PASSWORD:-dayloop}@postgres:5432/dayloop
       TZ: ${TZ:-America/Los_Angeles}
-      # The one address people open Dayloop at. Google sends them back to it
-      # after sign-in.
+      # The one address people open Dayloop at. Google and Microsoft send
+      # them back to it after sign-in.
       BASE_URL: ${BASE_URL:-http://localhost:8787}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       CALENDAR_NAME: ${CALENDAR_NAME:-Dayloop}
-      # Required. The Google address of the person who runs this server.
+      # Required. The address the person who runs this server signs in with.
       OWNER_EMAIL: ${OWNER_EMAIL:-}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       BACKUP_DIR: /backups

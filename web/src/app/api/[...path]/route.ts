@@ -4,6 +4,7 @@ import {
   serverRequest,
   ServerAPIError,
 } from '@/lib/api-server';
+import { isProvider } from '@/lib/providers';
 import { clearSession, readSession, setSession } from '@/lib/session';
 
 // The browser only ever calls same-origin /api/*. This one handler passes
@@ -29,7 +30,7 @@ async function forward(request: NextRequest, { params }: Context) {
   // the browser.
   // Compared in lower case: the backend matches paths whatever their case.
   const [first, second] = path.map((part) => part.toLowerCase());
-  if (first === 'auth' && second === 'google') {
+  if (first === 'auth' && (isProvider(second) || second === 'providers')) {
     return failure(404, 'NotFoundError', 'Nothing here.');
   }
   try {

@@ -4,6 +4,8 @@
 // Instants are epoch milliseconds. Dates without a time ("YYYY-MM-DD") and
 // times of day ("HH:MM") are strings.
 
+import type { Provider } from '@/lib/providers';
+
 /** One stretch of workable time on a day. Times are "HH:MM" in local time. */
 export interface HourRange {
   start: string;
@@ -159,7 +161,9 @@ export interface State {
   hours: Hours;
   settings: Settings;
   plan: PlanInfo;
-  google: {
+  /** Your calendar, with the provider you sign in with. */
+  calendar: {
+    provider: Provider;
     configured: boolean;
     connected: boolean;
     error: string | null;

@@ -141,6 +141,18 @@ describe('/api/*', () => {
       pathOf('AUTH', 'Google', 'callback')
     );
     expect(shouted.status).toBe(404);
+    // Microsoft's, and the list of providers, which only the sign-in page needs.
+    for (const parts of [
+      ['auth', 'microsoft', 'callback'],
+      ['auth', 'Microsoft', 'start'],
+      ['auth', 'providers'],
+    ]) {
+      const blocked = await apiPost(
+        request(`/api/${parts.join('/')}`, { method: 'POST', body: '{}' }),
+        pathOf(...parts)
+      );
+      expect(blocked.status).toBe(404);
+    }
     expect(calls).toHaveLength(0);
   });
 
@@ -208,8 +220,25 @@ describe('/oauth/*', () => {
     expect(response.headers.get('location')).toBe('https://accounts.google.com/o?x=1');
     expect(calls[0].url).toBe('http://backend.test/auth/google/start');
     const set = decodeURIComponent(cookies(response));
-    expect(set).toContain('dayloop_oauth={"state":"st4te","connect":false,"consent":false}');
+    expect(set).toContain(
+      'dayloop_oauth={"state":"st4te","provider":"google","connect":false,"consent":false}'
+    );
     expect(set).toContain('Max-Age=600');
+  });
+
+  it('start with Microsoft goes to Microsoft and remembers that it did', async () => {
+    backend([200, { data: { url: 'https://login.microsoftonline.com/x', state: 'st4te' } }]);
+    const response = await oauth(request('/oauth/start?provider=microsoft'), action('start'));
+    expect(response.headers.get('location')).toBe('https://login.microsoftonline.com/x');
+    expect(calls[0].url).toBe('http://backend.test/auth/microsoft/start');
+    expect(decodeURIComponent(cookies(response))).toContain('"provider":"microsoft"');
+  });
+
+  it('start with a provider it does not know goes back to sign-in, without asking the backend', async () => {
+    backend();
+    const response = await oauth(request('/oauth/start?provider=../users'), action('start'));
+    expect(response.headers.get('location')).toBe('/signin?error=failed');
+    expect(calls).toHaveLength(0);
   });
 
   it('start from Connect asks for the consent screen', async () => {
@@ -277,7 +306,7 @@ describe('/oauth/*', () => {
       {
         error: {
           name: 'NotInvited',
-          message: 'This Google account is not on the invite list.',
+          message: 'This account is not on the invite list.',
           details: { email: 'sam+x@example.com' },
         },
       },
@@ -316,7 +345,7 @@ describe('/oauth/*', () => {
       }),
       action('callback')
     );
-    expect(first.headers.get('location')).toBe('/oauth/start?consent=1');
+    expect(first.headers.get('location')).toBe('/oauth/start?provider=google&consent=1');
     expect(cookies(first)).toContain('dayloop_session=t1');
 
     const second = await oauth(
@@ -338,5 +367,42 @@ describe('/oauth/*', () => {
     );
     expect(response.headers.get('location')).toBe('/settings');
     expect(JSON.parse(calls[0].body!)).toEqual({ code: 'c', connect: true });
+  });
+
+  it('callback for Microsoft goes to the backend for Microsoft', async () => {
+    backend([200, { data: { token: 't', expiresAt: 1, reconsent: false } }]);
+    const response = await oauth(
+      request('/oauth/callback?code=c&state=s', {
+        headers: {
+          cookie: flow({ state: 's', provider: 'microsoft', connect: false, consent: false }),
+        },
+      }),
+      action('callback')
+    );
+    expect(calls[0].url).toBe('http://backend.test/auth/microsoft/callback');
+    expect(response.headers.get('location')).toBe('/');
+  });
+
+  it('callback for an address that signs in the other way says which way', async () => {
+    for (const theirs of ['google', 'microsoft']) {
+      backend([
+        403,
+        {
+          error: {
+            name: 'WrongProvider',
+            message: 'This address signs in with someone else.',
+            details: { provider: theirs },
+          },
+        },
+      ]);
+      const response = await oauth(
+        request('/oauth/callback?code=c&state=s', {
+          headers: { cookie: flow({ state: 's', connect: false, consent: false }) },
+        }),
+        action('callback')
+      );
+      expect(response.headers.get('location')).toBe(`/signin?error=use-${theirs}`);
+      expect(cookies(response)).not.toContain('dayloop_session');
+    }
   });
 });

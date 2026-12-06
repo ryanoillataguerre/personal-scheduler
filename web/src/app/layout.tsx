@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Dayloop",
   description:
-    "Plans your tasks into your working hours and writes them to Google Calendar",
+    "Plans your tasks into your working hours and writes them to your calendar",
   manifest: "/manifest.webmanifest",
   // See also robots.ts.
   robots: { index: false, follow: false },

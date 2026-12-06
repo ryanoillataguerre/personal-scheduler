@@ -3,16 +3,17 @@
 //
 //   session  the session token. The catch-all API route passes it to the
 //            backend as a bearer token; the backend decides whether it is good.
-//   oauth    the `state` of a sign-in under way, checked when Google sends
-//            the person back, so a sign-in can only finish in the browser
-//            that started it.
+//   oauth    the `state` of a sign-in under way, checked when Google or
+//            Microsoft sends the person back, so a sign-in can only finish in
+//            the browser that started it.
 
 import type { NextResponse } from 'next/server';
+import { isProvider, type Provider } from './providers';
 
 const DAY = 86_400;
 /** As long as a session lasts on the backend. Renewed on use. */
 export const SESSION_MAX_AGE = 30 * DAY;
-/** Long enough to get through Google's pages. */
+/** Long enough to get through the provider's pages. */
 export const OAUTH_MAX_AGE = 10 * 60;
 
 /**
@@ -60,11 +61,13 @@ export const clearSession = (response: NextResponse): void => {
 
 /** A sign-in under way. */
 export interface OAuthFlow {
-  /** The random value sent to Google, which must come back unchanged. */
+  /** The random value sent to the provider, which must come back unchanged. */
   state: string;
+  /** Who the person is signing in with. */
+  provider: Provider;
   /** Started from "Connect" in Settings: turn calendar use back on. */
   connect: boolean;
-  /** Google's consent screen was asked for, so do not ask a second time. */
+  /** The consent screen was asked for, so do not ask a second time. */
   consent: boolean;
 }
 
@@ -78,6 +81,8 @@ export const readOAuthFlow = (cookies: Jar): OAuthFlow | null => {
     }
     return {
       state: flow.state,
+      // A sign-in begun before there was a choice was with Google.
+      provider: isProvider(flow.provider) ? flow.provider : 'google',
       connect: flow.connect === true,
       consent: flow.consent === true,
     };

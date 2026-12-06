@@ -3,8 +3,8 @@
 import { useState, FormEvent } from "react";
 import { AccountCard } from "@/components/settings/AccountCard";
 import { BackupsCard } from "@/components/settings/BackupsCard";
+import { CalendarCard } from "@/components/settings/CalendarCard";
 import { InvitesCard } from "@/components/settings/InvitesCard";
-import { GoogleCard } from "@/components/settings/GoogleCard";
 import {
   PlanningCard,
   PlanningFields,
@@ -13,6 +13,7 @@ import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { api } from "@/lib/endpoints";
 import { when } from "@/lib/format";
+import { NAMES } from "@/lib/providers";
 import type { Settings, State } from "@/types/api";
 
 /** What the form shows for the settings as saved. */
@@ -27,7 +28,7 @@ const savedFields = (s: Settings): PlanningFields => ({
 
 /** The busy calendars as saved, in the values the checkboxes use. */
 const savedCalendars = (S: State): string[] =>
-  S.google.calendars
+  S.calendar.calendars
     .filter(
       (c) =>
         S.settings.busyCalendars.includes(c.id) ||
@@ -58,7 +59,7 @@ export default function SettingsPage() {
       reminderMin: fields.reminderMin === "" ? null : Number(fields.reminderMin),
       zone: fields.zone.trim(),
     };
-    if (S.google.connected && S.google.calendars.length) {
+    if (S.calendar.connected && S.calendar.calendars.length) {
       body.busyCalendars = busy;
     }
     const ok = await act(
@@ -73,9 +74,9 @@ export default function SettingsPage() {
 
   const disconnect = () => {
     const sure = confirm(
-      "Disconnect Google Calendar? Events already on the calendar stay there, and you stay signed in."
+      `Disconnect ${NAMES[S.calendar.provider].calendar}? Events already on the calendar stay there, and you stay signed in.`
     );
-    if (sure) void act(() => api.google.disconnect(), "Disconnected");
+    if (sure) void act(() => api.calendar.disconnect(), "Disconnected");
   };
 
   return (
@@ -85,7 +86,7 @@ export default function SettingsPage() {
         {`Last planned ${S.plan.at ? when(S.plan.at, S.now, S.settings.zone) : "never"}.`}
       </p>
       <form id="settings" onSubmit={save}>
-        <GoogleCard
+        <CalendarCard
           state={S}
           calendars={busy}
           onCalendars={setCalendars}
