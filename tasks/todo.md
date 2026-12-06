@@ -110,3 +110,30 @@ The shape: an account signs in with Google or with Microsoft, chosen on the sign
 - [x] 7. Web: a button per configured provider on `/signin`; the provider kept in the `oauth` cookie; Settings' calendar card, notices, invite and account wording no longer say Google only
 - [x] 8. Config and docs: `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` in `.env.example` files and compose files; README section "Set up Microsoft sign-in"
 - [x] 9. Tests: Microsoft sign-in rules against a fake (verified address, cross-provider refusal, new account, calendar tokens); ID token checks; Graph busy-time parsing and event body; the calendar service against a fake `CalendarApi` (sync, gone events, busy fallback); existing tests moved to the new names
+
+## Review
+
+What was run:
+
+- Backend: `npm run lint`, `npm run build`, `npm test` (86). The integration tests (Prisma's engines and Docker were not reachable from this session) ran in CI on each push, 111 the last time, the new migration applied on top of the three before it.
+- Web: `npm run lint`, `npm run build`, `npm test` (108).
+
+Where the build differs from the plan:
+
+- `listCalendars` no longer throws: a failure is kept as the calendar's error, the same one sync and busy time use, so `state` reads one error.
+- An account from before sign-in can be claimed by either provider, not Google only. Microsoft drops its old Google connection in the same transaction (`CalendarService.dropAccess`), so Google tokens are never used as Microsoft's.
+- The ID token's signature is not checked: it comes straight from the token endpoint over TLS, which OpenID Connect allows. Its audience, issuer (against its tenant), expiry and object id are.
+
+An independent review of the diff found no way into another person's account and no token leak. What it raised, all fixed with tests:
+
+- All-day Outlook events came back at midnight UTC and were read that way, a day off in Los Angeles blocking 4 PM to 4 PM. They are now whole days in the user's zone (`isAllDay`).
+- A chosen Outlook calendar that was deleted or unshared failed every busy lookup. It is now left out, as Google's free/busy does.
+- On a server with Microsoft only, data from before sign-in could not be claimed at all.
+- The API pass-through checked the first two path parts, which a `..` part could step past. It refuses `.` and `..`.
+
+Left as they are: Dayloop reuses any calendar named "Dayloop" the user can edit, which could be one shared with them by someone else.
+
+Not verified here, for Ryan to check:
+
+- A real Microsoft sign-in, personal and work: the consent screen, the claims in a real ID token (`xms_edov` above all), and Graph's real answers. The Graph client is tested against answers written from Microsoft's documentation.
+- That a work account is let in at all: its organization may require an admin to approve unverified apps.
