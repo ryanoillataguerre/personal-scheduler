@@ -45,30 +45,44 @@ interface GraphTime {
 export interface GraphEvent {
   start?: GraphTime;
   end?: GraphTime;
+  isAllDay?: boolean;
   showAs?: string;
   isCancelled?: boolean;
   responseStatus?: { response?: string };
 }
-const EVENT_FIELDS = 'start,end,showAs,isCancelled,responseStatus';
+const EVENT_FIELDS = 'start,end,isAllDay,showAs,isCancelled,responseStatus';
 
 /** Events that leave the time free, as Outlook shows them to others. */
 const FREE = new Set(['free', 'workingElsewhere']);
 
-const toMillis = (t: GraphTime | undefined): number | null => {
+/**
+ * An event's start or end. An all-day event has no time of its own: Graph
+ * gives it midnight on its dates, in whatever zone was asked for. Its dates
+ * are what count, as whole days in the user's zone.
+ */
+const toMillis = (
+  t: GraphTime | undefined,
+  allDay: boolean,
+  userZone: string
+): number | null => {
   if (!t?.dateTime) return null;
-  const zone = !t.timeZone || t.timeZone === 'UTC' ? 'utc' : t.timeZone;
-  const ms = DateTime.fromISO(t.dateTime, { zone }).toMillis();
+  const ms = allDay
+    ? DateTime.fromISO(t.dateTime.slice(0, 10), { zone: userZone }).toMillis()
+    : DateTime.fromISO(t.dateTime, {
+        zone: !t.timeZone || t.timeZone === 'UTC' ? 'utc' : t.timeZone,
+      }).toMillis();
   return Number.isFinite(ms) ? ms : null;
 };
 
 /** The busy time in a list of events: what is not free, cancelled or declined. */
-export function busyFrom(events: GraphEvent[]): Interval[] {
+export function busyFrom(events: GraphEvent[], userZone: string): Interval[] {
   const out: Interval[] = [];
   for (const e of events) {
     if (e.isCancelled || FREE.has(e.showAs ?? '')) continue;
     if (e.responseStatus?.response === 'declined') continue;
-    const start = toMillis(e.start);
-    const end = toMillis(e.end);
+    const allDay = e.isAllDay === true;
+    const start = toMillis(e.start, allDay, userZone);
+    const end = toMillis(e.end, allDay, userZone);
     if (start !== null && end !== null && end > start) out.push({ start, end });
   }
   return out;
@@ -212,7 +226,12 @@ export class OutlookApi implements CalendarApi {
     return made.id;
   }
 
-  async busy(calendarIds: string[], from: number, to: number) {
+  /**
+   * A chosen calendar that is gone, or no longer shared with the user, is
+   * left out and the rest still count, as Google's free/busy does. Anything
+   * else fails the whole answer, so the last good one is used instead.
+   */
+  async busy(calendarIds: string[], from: number, to: number, zone: string) {
     const range = new URLSearchParams({
       startDateTime: new Date(from).toISOString(),
       endDateTime: new Date(to).toISOString(),
@@ -223,11 +242,21 @@ export class OutlookApi implements CalendarApi {
     for (const id of calendarIds) {
       const where =
         id === 'primary' ? '/me/calendar' : `/me/calendars/${path(id)}`;
-      events.push(
-        ...(await this.list<GraphEvent>(`${where}/calendarView?${range}`))
-      );
+      try {
+        events.push(
+          ...(await this.list<GraphEvent>(`${where}/calendarView?${range}`))
+        );
+      } catch (e) {
+        if (!(
+          e instanceof GraphError &&
+          (e.status === 404 || e.status === 403)
+        )) {
+          throw e;
+        }
+        logger.warn(`Outlook calendar left out of busy time: ${e.message}`);
+      }
     }
-    return busyFrom(events);
+    return busyFrom(events, zone);
   }
 
   async insertEvent(calendarId: string, event: CalendarEvent) {
@@ -270,9 +299,6 @@ export const outlookCalendar: CalendarBackend = {
   describe(e) {
     if (e instanceof TokenError && e.code === 'invalid_grant') {
       return 'Outlook Calendar access expired. Connect it again in Settings.';
-    }
-    if (e instanceof GraphError && e.status === 403) {
-      return 'Microsoft refused Dayloop access to the calendar. Connect it again in Settings.';
     }
     return (e as Error)?.message || String(e);
   },

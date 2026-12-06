@@ -25,6 +25,11 @@ const failure = (
 
 async function forward(request: NextRequest, { params }: Context) {
   const { path } = await params;
+  // A "." or ".." part would be resolved by fetch, and could lead to a path
+  // that the checks below never saw. No backend path has one.
+  if (path.some((part) => part === '.' || part === '..')) {
+    return failure(404, 'NotFoundError', 'Nothing here.');
+  }
   // Signing in goes through /oauth/*, which checks the `state` cookie and
   // sets the session cookie. The backend's own sign-in routes are not for
   // the browser.

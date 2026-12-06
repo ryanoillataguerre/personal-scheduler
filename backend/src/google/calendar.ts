@@ -82,6 +82,7 @@ export const googleCalendar: CalendarBackend = {
         return res.data.id!;
       },
 
+      // Google reads all-day events in each calendar's own zone.
       async busy(calendarIds, from, to) {
         const res = await cal.freebusy.query({
           requestBody: {

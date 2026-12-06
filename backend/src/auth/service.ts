@@ -159,9 +159,9 @@ class AuthService {
    *    - one that signs in with the other provider is not this person's way
    *      in, and the answer is that provider, to tell them so;
    *    - one with this provider and another id is someone else's: null;
-   *    - one that has never signed in takes the id, through Google only.
-   *      This is how the owner claims the data from before there was
-   *      sign-in, and that data's calendar is at Google.
+   *    - one that has never signed in takes the id. This is how the owner
+   *      claims the data from before there was sign-in. Its calendar access,
+   *      if any, is Google's, from then: Microsoft drops it.
    * 3. A new account, for the owner's address or one on the invite list.
    *
    * Null when there is none and none may be made.
@@ -181,10 +181,17 @@ class AuthService {
       const theirs = signsInWith(byEmail);
       if (theirs && theirs !== provider) return theirs;
       if (theirs) return null; // tied to a different account at this provider
-      if (provider !== 'google') return 'google';
-      return this.db.user.update({
-        where: { id: byEmail.id },
-        data: { googleSub: id, displayName: byEmail.displayName ?? name },
+      return withTx(this.db, async (tx) => {
+        if (provider !== 'google') {
+          await new CalendarService(tx).dropAccess(byEmail.id);
+        }
+        return tx.user.update({
+          where: { id: byEmail.id },
+          data: {
+            ...idColumn(provider, id),
+            displayName: byEmail.displayName ?? name,
+          },
+        });
       });
     }
 

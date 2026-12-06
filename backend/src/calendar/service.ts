@@ -145,8 +145,18 @@ class CalendarService {
         where: { id: userId },
         data: { calendarSync: false },
       });
+      await new CalendarService(tx, this.backends).dropAccess(userId);
+    });
+  }
+
+  /**
+   * Forget the stored access and every event id that came with it. Events
+   * already on the calendar stay there; local blocks forget them, and are
+   * written afresh to whatever calendar is connected next.
+   */
+  async dropAccess(userId: string): Promise<void> {
+    await withTx(this.db, async (tx) => {
       await tx.calendarAccount.deleteMany({ where: { userId } });
-      // Events already on the calendar stay there; local blocks forget them.
       await tx.block.updateMany({
         where: { userId },
         data: { eventId: null, synced: false },
@@ -195,9 +205,10 @@ class CalendarService {
     const c = await this.client(userId);
     if (!c) return [];
     try {
-      const ids = (await new SettingsService(this.db).get(userId))
-        .busyCalendars;
-      const out = ids.length ? await c.api.busy(ids, from, to) : [];
+      const { busyCalendars: ids, zone } = await new SettingsService(
+        this.db
+      ).get(userId);
+      const out = ids.length ? await c.api.busy(ids, from, to, zone) : [];
       lastError.delete(userId);
       busyCache.set(userId, out);
       return out;

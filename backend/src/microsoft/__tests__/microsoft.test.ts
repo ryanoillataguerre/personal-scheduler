@@ -106,26 +106,29 @@ test('busy time is what is not free, cancelled or declined; times are UTC', () =
     dateTime: `2026-12-07T${String(h).padStart(2, '0')}:00:00.0000000`,
     timeZone: 'UTC',
   });
-  const busy = busyFrom([
-    { start: at(9), end: at(10), showAs: 'busy' },
-    { start: at(10), end: at(11), showAs: 'tentative' },
-    { start: at(11), end: at(12), showAs: 'oof' },
-    { start: at(12), end: at(13), showAs: 'free' },
-    { start: at(13), end: at(14), showAs: 'workingElsewhere' },
-    { start: at(14), end: at(15), showAs: 'busy', isCancelled: true },
-    {
-      start: at(15),
-      end: at(16),
-      showAs: 'busy',
-      responseStatus: { response: 'declined' },
-    },
-    { start: at(16), end: at(16), showAs: 'busy' }, // no length
-    {
-      start: { dateTime: 'nonsense', timeZone: 'UTC' },
-      end: at(18),
-      showAs: 'busy',
-    },
-  ]);
+  const busy = busyFrom(
+    [
+      { start: at(9), end: at(10), showAs: 'busy' },
+      { start: at(10), end: at(11), showAs: 'tentative' },
+      { start: at(11), end: at(12), showAs: 'oof' },
+      { start: at(12), end: at(13), showAs: 'free' },
+      { start: at(13), end: at(14), showAs: 'workingElsewhere' },
+      { start: at(14), end: at(15), showAs: 'busy', isCancelled: true },
+      {
+        start: at(15),
+        end: at(16),
+        showAs: 'busy',
+        responseStatus: { response: 'declined' },
+      },
+      { start: at(16), end: at(16), showAs: 'busy' }, // no length
+      {
+        start: { dateTime: 'nonsense', timeZone: 'UTC' },
+        end: at(18),
+        showAs: 'busy',
+      },
+    ],
+    'America/Los_Angeles'
+  );
   const h = (n: number) =>
     Date.parse(`2026-12-07T${String(n).padStart(2, '0')}:00:00Z`);
   assert.deepEqual(busy, [
@@ -133,6 +136,38 @@ test('busy time is what is not free, cancelled or declined; times are UTC', () =
     { start: h(10), end: h(11) },
     { start: h(11), end: h(12) },
   ]);
+});
+
+test('an all-day event is busy for its days where the user is, not in UTC', () => {
+  // Graph hands all-day events over at midnight on their dates.
+  const day = (d: string) => ({
+    dateTime: `${d}T00:00:00.0000000`,
+    timeZone: 'UTC',
+  });
+  const away = {
+    start: day('2026-12-08'),
+    end: day('2026-12-10'),
+    isAllDay: true,
+    showAs: 'oof',
+  };
+  assert.deepEqual(busyFrom([away], 'America/Los_Angeles'), [
+    // Two whole days in Los Angeles, from midnight there.
+    {
+      start: Date.parse('2026-12-08T08:00:00Z'),
+      end: Date.parse('2026-12-10T08:00:00Z'),
+    },
+  ]);
+  assert.deepEqual(busyFrom([away], 'Asia/Tokyo'), [
+    {
+      start: Date.parse('2026-12-07T15:00:00Z'),
+      end: Date.parse('2026-12-09T15:00:00Z'),
+    },
+  ]);
+  // An all-day event left as free, as Outlook makes them, blocks nothing.
+  assert.deepEqual(
+    busyFrom([{ ...away, showAs: 'free' }], 'America/Los_Angeles'),
+    []
+  );
 });
 
 /** Graph and the token endpoint, for one test: answers in order, and the requests made. */
@@ -193,8 +228,8 @@ test('an access token near its end is renewed first, once for calls made togethe
   ]);
   const api = g.api({ ...live, expiry_date: NOW + 60_000 });
   await Promise.all([
-    api.busy(['primary'], NOW, NOW + 1),
-    api.busy(['primary'], NOW, NOW + 1),
+    api.busy(['primary'], NOW, NOW + 1, 'UTC'),
+    api.busy(['primary'], NOW, NOW + 1, 'UTC'),
   ]);
   assert.deepEqual(g.refreshes, ['r1']);
   assert.deepEqual(
@@ -259,7 +294,7 @@ test('busy time reads each chosen calendar, every page, and asks only for times'
   ]);
   const busy = await g
     .api(live)
-    .busy(['primary', 'cal/2'], NOW, NOW + 3600_000);
+    .busy(['primary', 'cal/2'], NOW, NOW + 3600_000, 'UTC');
   assert.deepEqual(busy, [
     {
       start: Date.parse('2026-12-07T17:00:00Z'),
@@ -275,7 +310,7 @@ test('busy time reads each chosen calendar, every page, and asks only for times'
   );
   assert.equal(
     url.searchParams.get('$select'),
-    'start,end,showAs,isCancelled,responseStatus'
+    'start,end,isAllDay,showAs,isCancelled,responseStatus'
   );
   assert.equal(second.url, next);
   assert.equal(
@@ -283,6 +318,39 @@ test('busy time reads each chosen calendar, every page, and asks only for times'
     '/v1.0/me/calendars/cal%2F2/calendarView'
   );
   assert.equal(g.requests.length, 3);
+});
+
+test('a chosen calendar that is gone or no longer shared is left out; other failures are not', async () => {
+  const meeting = {
+    start: { dateTime: '2026-12-07T17:00:00', timeZone: 'UTC' },
+    end: { dateTime: '2026-12-07T18:00:00', timeZone: 'UTC' },
+    showAs: 'busy',
+  };
+  const g = fakeGraph([
+    [404, { error: { code: 'ErrorItemNotFound', message: 'Gone.' } }],
+    [403, { error: { code: 'ErrorAccessDenied', message: 'Not shared.' } }],
+    [200, { value: [meeting] }],
+    [503, { error: { code: 'ServiceUnavailable', message: 'Busy.' } }],
+  ]);
+  const api = g.api(live);
+  assert.deepEqual(
+    await api.busy(
+      ['deleted', 'unshared', 'primary'],
+      NOW,
+      NOW + 3600_000,
+      'UTC'
+    ),
+    [
+      {
+        start: Date.parse('2026-12-07T17:00:00Z'),
+        end: Date.parse('2026-12-07T18:00:00Z'),
+      },
+    ]
+  );
+  await assert.rejects(
+    api.busy(['primary'], NOW, NOW + 3600_000, 'UTC'),
+    (e: Error) => e instanceof GraphError && e.status === 503
+  );
 });
 
 test("Dayloop's calendar is made once: one already there by that name is used again", async () => {

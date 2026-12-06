@@ -8,8 +8,9 @@ import {
   makeUser,
   track,
 } from '../../__tests__/helpers.js';
-import UsersService from '../../users/service.js';
 import CalendarService from '../../calendar/service.js';
+import PlanService from '../../plan/service.js';
+import UsersService from '../../users/service.js';
 import {
   BadRequestError,
   ForbiddenError,
@@ -515,20 +516,62 @@ test('an address has one way in: the other provider is turned away and told whic
   assert.deepEqual(google.revoked, ['access-g-for-m']);
 });
 
-test('data from before there was sign-in is claimed through Google only', async () => {
-  const { microsoft, auth } = twoFakes();
+test('data from before there was sign-in can be claimed with Microsoft, leaving its Google calendar behind', async () => {
+  const { google, microsoft, auth } = twoFakes();
   const email = address('legacy');
+  // An owner's row as it is at cutover, on a server with Microsoft only:
+  // data, and the Google calendar it was connected to then.
   const legacy = await makeUser(undefined, email);
+  await addTask(legacy, 'From before', 60);
+  await new PlanService().planNow(legacy, T0, []);
+  await dbClient.block.updateMany({
+    where: { userId: legacy },
+    data: { eventId: 'google-event', synced: true },
+  });
+  await dbClient.pendingEventDelete.create({
+    data: { userId: legacy, eventId: 'google-old' },
+  });
+  await dbClient.calendarAccount.create({
+    data: {
+      userId: legacy,
+      tokens: { refresh_token: 'google-refresh' },
+      calendarId: 'google-cal',
+    },
+  });
   microsoft.person('m', { email, id: 'tenant:legacy' });
 
+  const result = await auth.signIn('m', { provider: 'microsoft' });
+
+  assert.equal(result.userId, legacy);
+  const user = await dbClient.user.findUniqueOrThrow({ where: { id: legacy } });
+  assert.deepEqual([user.googleSub, user.microsoftId], [null, 'tenant:legacy']);
+  // The Google access is gone, Microsoft's is in its place, and every block
+  // will be written afresh to Outlook.
+  const account = await dbClient.calendarAccount.findUniqueOrThrow({
+    where: { userId: legacy },
+  });
+  assert.equal(
+    (account.tokens as { refresh_token: string }).refresh_token,
+    'refresh-m'
+  );
+  assert.equal(account.calendarId, null);
+  const blocks = await dbClient.block.findMany({ where: { userId: legacy } });
+  assert.ok(blocks.length > 0);
+  assert.ok(blocks.every((b) => b.eventId === null && !b.synced));
+  assert.equal(
+    await dbClient.pendingEventDelete.count({ where: { userId: legacy } }),
+    0
+  );
+  assert.equal(await new CalendarService().provider(legacy), 'microsoft');
+
+  // Taken now: Google cannot claim it as well.
+  google.person('g', { email });
   await assert.rejects(
-    auth.signIn('m', { provider: 'microsoft' }),
+    auth.signIn('g'),
     (e: Error) =>
       e instanceof WrongProviderError &&
-      (e.details as { provider: string }).provider === 'google'
+      (e.details as { provider: string }).provider === 'microsoft'
   );
-  const user = await dbClient.user.findUniqueOrThrow({ where: { id: legacy } });
-  assert.deepEqual([user.googleSub, user.microsoftId], [null, null]);
 });
 
 test('a Microsoft address that is not verified is refused, before anything else is said', async () => {

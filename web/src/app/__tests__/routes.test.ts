@@ -141,11 +141,14 @@ describe('/api/*', () => {
       pathOf('AUTH', 'Google', 'callback')
     );
     expect(shouted.status).toBe(404);
-    // Microsoft's, and the list of providers, which only the sign-in page needs.
+    // Microsoft's, the list of providers, which only the sign-in page needs,
+    // and any of them reached by a detour that fetch would straighten out.
     for (const parts of [
       ['auth', 'microsoft', 'callback'],
       ['auth', 'Microsoft', 'start'],
       ['auth', 'providers'],
+      ['x', '..', 'auth', 'microsoft', 'callback'],
+      ['.', 'auth', 'google', 'callback'],
     ]) {
       const blocked = await apiPost(
         request(`/api/${parts.join('/')}`, { method: 'POST', body: '{}' }),

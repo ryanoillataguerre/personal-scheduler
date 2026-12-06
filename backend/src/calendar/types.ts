@@ -27,8 +27,16 @@ export interface CalendarApi {
   calendars(): Promise<CalendarInfo[]>;
   /** Make the calendar Dayloop writes its blocks to. Returns its id. */
   createCalendar(name: string, zone: string): Promise<string>;
-  /** Busy time on these calendars, "primary" being the main one. */
-  busy(calendarIds: string[], from: number, to: number): Promise<Interval[]>;
+  /**
+   * Busy time on these calendars, "primary" being the main one. `zone` is
+   * the user's: an all-day event is busy for that day where they are.
+   */
+  busy(
+    calendarIds: string[],
+    from: number,
+    to: number,
+    zone: string
+  ): Promise<Interval[]>;
   /** Returns the new event's id. */
   insertEvent(calendarId: string, event: CalendarEvent): Promise<string>;
   /** False when the event is no longer there, deleted by hand. */
