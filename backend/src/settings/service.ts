@@ -22,7 +22,7 @@ export interface Settings {
   bufferMin: number;
   /** Phone alert this many minutes before each block; null for none. */
   reminderMin: number | null;
-  /** Google calendars whose events block time. */
+  /** Calendars whose events block time. "primary" is the account's main one. */
   busyCalendars: string[];
   /** Aim to finish tasks with a deadline this many hours before they are due. */
   deadlineCushionHours: number;
@@ -94,7 +94,7 @@ class SettingsService {
       ),
     };
     await withTx(this.db, async (tx) => {
-      // The alert is part of each calendar event, so a change has to be pushed to Google.
+      // The alert is part of each calendar event, so a change has to be pushed to the calendar.
       if (next.reminderMin !== cur.reminderMin) {
         await tx.block.updateMany({
           where: { userId, status: 'Planned' },

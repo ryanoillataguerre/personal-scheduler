@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { NAMES } from "@/lib/providers";
 import { lateNotice } from "@/lib/wording";
 import type { State } from "@/types/api";
 
@@ -10,14 +11,15 @@ import type { State } from "@/types/api";
  */
 export function Notices({ state: S }: { state: State }) {
   const late = lateNotice(S);
+  const calendar = NAMES[S.calendar.provider].calendar;
   return (
     <>
-      {S.google.error ? (
-        <p className="notice">{`Google Calendar: ${S.google.error}`}</p>
+      {S.calendar.error ? (
+        <p className="notice">{`${calendar}: ${S.calendar.error}`}</p>
       ) : (
-        !S.google.connected && (
+        !S.calendar.connected && (
           <p className="notice">
-            {"Not connected to Google Calendar, so blocks only show here. "}
+            {`Not connected to ${calendar}, so blocks only show here. `}
             <Link href="/settings">Connect it in Settings.</Link>
           </p>
         )

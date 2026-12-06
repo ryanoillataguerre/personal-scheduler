@@ -4,12 +4,8 @@
 // cannot see each other's rows, and nothing needs wiping between them.
 import type { AddressInfo } from 'node:net';
 import { DateTime } from 'luxon';
+import type { OAuthProvider, Provider, SignIn } from '../auth/oauth.js';
 import AuthService from '../auth/service.js';
-import {
-  CALENDAR_SCOPES,
-  type GoogleOAuth,
-  type GoogleSignIn,
-} from '../google/oauth.js';
 import type { Hours } from '../hours/hours.js';
 import server from '../services/server.js';
 import UsersService from '../users/service.js';
@@ -91,31 +87,34 @@ export async function startApi(): Promise<Api> {
 }
 
 /**
- * Google, for tests. Each person is registered under the `code` their
- * sign-in would come back with. Nothing here talks to Google.
+ * Google or Microsoft, for tests. Each person is registered under the `code`
+ * their sign-in would come back with. Nothing here leaves the machine.
  */
-export class FakeGoogle implements GoogleOAuth {
+export class FakeOAuth implements OAuthProvider {
   /** Every token handed back for revoking, in order. */
   revoked: string[] = [];
-  private people = new Map<string, GoogleSignIn>();
+  private people = new Map<string, SignIn>();
+
+  constructor(private provider: Provider = 'google') {}
 
   person(
     code: string,
     p: {
       email: string;
-      sub?: string;
+      /** The provider's id for them. `sub-<email>` unless given. */
+      id?: string;
       name?: string | null;
       verified?: boolean;
-      /** Whether they left the calendar boxes ticked. */
+      /** Whether calendar access was granted, as it is unless they untick it. */
       calendar?: boolean;
-      /** Whether Google sends a refresh token, as it does on first consent. */
+      /** Whether a refresh token comes, as it does on first consent. */
       refresh?: boolean;
     }
   ): void {
     const calendar = p.calendar ?? true;
     this.people.set(code, {
       identity: {
-        sub: p.sub ?? `sub-${p.email}`,
+        id: p.id ?? `sub-${p.email}`,
         email: p.email.trim().toLowerCase(),
         emailVerified: p.verified ?? true,
         name: p.name ?? null,
@@ -123,9 +122,7 @@ export class FakeGoogle implements GoogleOAuth {
       tokens: {
         access_token: `access-${code}`,
         id_token: `id-${code}`,
-        scope: ['openid', 'email', ...(calendar ? CALENDAR_SCOPES : [])].join(
-          ' '
-        ),
+        scope: ['openid', 'email', ...(calendar ? ['calendar'] : [])].join(' '),
         ...((p.refresh ?? true) ? { refresh_token: `refresh-${code}` } : {}),
       },
       calendarGranted: calendar,
@@ -133,10 +130,10 @@ export class FakeGoogle implements GoogleOAuth {
   }
 
   authUrl(state: string, consent: boolean): string {
-    return `https://accounts.google.test/auth?state=${state}&consent=${consent}`;
+    return `https://accounts.${this.provider}.test/auth?state=${state}&consent=${consent}`;
   }
 
-  async exchange(code: string): Promise<GoogleSignIn> {
+  async exchange(code: string): Promise<SignIn> {
     const found = this.people.get(code);
     if (!found) throw new Error('invalid_grant');
     return structuredClone(found);

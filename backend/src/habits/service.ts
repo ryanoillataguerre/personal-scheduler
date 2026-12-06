@@ -260,7 +260,7 @@ class HabitsService {
           await this.retire(userId, row, now);
           continue;
         }
-        // These show on the calendar event, so a change has to be pushed to Google.
+        // These show on the calendar event, so a change has to be pushed to the calendar.
         const shown =
           row.title !== h.title ||
           row.priority !== h.priority ||

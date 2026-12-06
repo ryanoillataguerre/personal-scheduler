@@ -5,6 +5,7 @@ import { useAppState } from "@/contexts/StateContext";
 import { deviceName } from "@/lib/account";
 import { api } from "@/lib/endpoints";
 import { plural, when } from "@/lib/format";
+import { NAMES } from "@/lib/providers";
 import type { SessionInfo, State } from "@/types/api";
 
 /** Drop this browser's cookie and go to the sign-in page. */
@@ -61,7 +62,7 @@ export function AccountCard({ state: S }: { state: State }) {
 
   const remove = () => {
     const sure = confirm(
-      "Delete your account and everything in it? Your tasks, habits, hours and history are removed for good, and you will need a new invite to come back.\n\nThe Dayloop calendar stays in your Google account. Delete it there if you want it gone."
+      `Delete your account and everything in it? Your tasks, habits, hours and history are removed for good, and you will need a new invite to come back.\n\nThe Dayloop calendar stays in your ${NAMES[S.calendar.provider].account} account. Delete it there if you want it gone.`
     );
     if (sure) void run(() => api.account.remove());
   };

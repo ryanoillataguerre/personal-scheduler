@@ -86,8 +86,8 @@ export const settings = {
     apiClient.request<State>({ method: 'PUT', path: '/settings', body: value }),
 };
 
-export const google = {
-  disconnect: () => post('/google/disconnect'),
+export const calendar = {
+  disconnect: () => post('/calendar/disconnect'),
 };
 
 export const backups = {
@@ -136,7 +136,7 @@ export const api = {
   habits,
   hours,
   settings,
-  google,
+  calendar,
   backups,
   account,
   invites,

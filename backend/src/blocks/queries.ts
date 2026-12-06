@@ -4,7 +4,7 @@ import { Db } from '../utils/prisma.js';
 /**
  * Take blocks off the plan. A block that has a calendar event leaves the
  * event's id behind in pending_event_deletes, and the sync step deletes it
- * from Google later.
+ * from the calendar later.
  */
 export async function removeBlocks(
   db: Db,

@@ -377,7 +377,7 @@ export async function importSqlite(
             (await tx.habit.count({ where: { userId } })) +
             (await tx.block.count({ where: { userId } })) +
             (await tx.pendingEventDelete.count({ where: { userId } })) +
-            (await tx.googleAccount.count({ where: { userId } }));
+            (await tx.calendarAccount.count({ where: { userId } }));
           if (existing && !force) {
             throw new Error(
               'This user already has data. Nothing was imported. Run again with --force to replace it.'
@@ -387,7 +387,7 @@ export async function importSqlite(
             await tx.task.deleteMany({ where: { userId } }); // takes its blocks along
             await tx.habit.deleteMany({ where: { userId } });
             await tx.pendingEventDelete.deleteMany({ where: { userId } });
-            await tx.googleAccount.deleteMany({ where: { userId } });
+            await tx.calendarAccount.deleteMany({ where: { userId } });
           }
 
           await tx.habit.createMany({ data: [...habits, ...placeholders] });
@@ -402,7 +402,7 @@ export async function importSqlite(
             update: settings,
           });
           if (tokens) {
-            await tx.googleAccount.create({
+            await tx.calendarAccount.create({
               data: {
                 userId,
                 tokens: toJson(tokens),
@@ -422,7 +422,9 @@ export async function importSqlite(
               where: { userId },
             }),
             settings: await tx.userSettings.count({ where: { userId } }),
-            googleAccount: await tx.googleAccount.count({ where: { userId } }),
+            googleAccount: await tx.calendarAccount.count({
+              where: { userId },
+            }),
           };
           const result: ImportResult = {
             read,

@@ -73,14 +73,20 @@ describe('the sign-in cookie', () => {
   it('carries the state and how the sign-in was started', () => {
     process.env.BASE_URL = 'http://localhost:3000';
     const response = NextResponse.json({});
-    setOAuthFlow(response, { state: 'abc123', connect: true, consent: true });
+    const flow = {
+      state: 'abc123',
+      provider: 'microsoft' as const,
+      connect: true,
+      consent: true,
+    };
+    setOAuthFlow(response, flow);
     const header = response.headers.get('set-cookie') ?? '';
     expect(header).toContain('Max-Age=600');
     expect(header).toContain('HttpOnly');
     const value = header.split(';')[0].split('=').slice(1).join('=');
     expect(
       readOAuthFlow(requestWith(`dayloop_oauth=${value}`).cookies)
-    ).toEqual({ state: 'abc123', connect: true, consent: true });
+    ).toEqual(flow);
   });
 
   it('reads as nothing when it is missing or not what was set', () => {
@@ -94,10 +100,13 @@ describe('the sign-in cookie', () => {
     expect(read('null')).toBeNull();
     expect(read('{"state":""}')).toBeNull();
     expect(read('{"state":5}')).toBeNull();
+    // One begun before there was a choice, or naming no provider we know, is Google's.
     expect(read('{"state":"s","connect":"yes"}')).toEqual({
       state: 's',
+      provider: 'google',
       connect: false,
       consent: false,
     });
+    expect(read('{"state":"s","provider":"yahoo"}')?.provider).toBe('google');
   });
 });

@@ -429,7 +429,7 @@ test('a dry run checks everything and keeps nothing', async () => {
   });
   assert.equal(await dbClient.task.count({ where: { userId } }), 0);
   assert.equal(await dbClient.habit.count({ where: { userId } }), 0);
-  assert.equal(await dbClient.googleAccount.count({ where: { userId } }), 0);
+  assert.equal(await dbClient.calendarAccount.count({ where: { userId } }), 0);
   // The SQLite file itself is untouched, and nothing was left beside it.
   assert.ok(before.equals(fs.readFileSync(file)));
   assert.deepEqual(fs.readdirSync(dir), ['dayloop.db']);
@@ -663,7 +663,7 @@ test('everything is imported under the user, with its links and calendar events 
   });
 
   // The Google sign-in.
-  const google = await dbClient.googleAccount.findUniqueOrThrow({
+  const google = await dbClient.calendarAccount.findUniqueOrThrow({
     where: { userId },
   });
   assert.deepEqual(google.tokens, {
@@ -676,7 +676,7 @@ test('everything is imported under the user, with its links and calendar events 
   // Nobody else got any of it.
   assert.equal(await dbClient.task.count({ where: { userId: bystander } }), 0);
   assert.equal(
-    await dbClient.googleAccount.count({ where: { userId: bystander } }),
+    await dbClient.calendarAccount.count({ where: { userId: bystander } }),
     0
   );
 

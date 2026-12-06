@@ -6,6 +6,7 @@ import {
   ServerAPIError,
   visitorAddress,
 } from '@/lib/api-server';
+import { isProvider, startPath } from '@/lib/providers';
 import {
   clearOAuthFlow,
   readOAuthFlow,
@@ -13,20 +14,23 @@ import {
   setSession,
 } from '@/lib/session';
 
-// Google sign-in. The OAuth client registered with Google sends people back
-// to BASE_URL/oauth/callback, so both steps are served here.
+// Signing in with Google or Microsoft. The OAuth clients registered with both
+// send people back to BASE_URL/oauth/callback, so both steps are served here.
 //
-//   /oauth/start     asks the backend for Google's address and a random
-//                    `state`, keeps the state in a cookie, and goes to Google
+//   /oauth/start     asks the backend for the provider's address and a
+//                    random `state`, keeps both in a cookie, and goes there
 //   /oauth/callback  checks the state against the cookie, hands the code to
-//                    the backend, and sets the session cookie
+//                    the backend for that provider, and sets the session
+//                    cookie
 //
 // The state cookie ties a sign-in to the browser that started it. Without
 // it, a link made by someone else could sign a person in to the wrong account.
 //
-//   /oauth/start?connect=1   from "Connect" in Settings: turn the calendar
-//                            back on, and have Google show its consent screen
-//   /oauth/start?consent=1   have Google show its consent screen
+//   /oauth/start?provider=microsoft  sign in with Microsoft. Google without it
+//   /oauth/start?connect=1           from "Connect" in Settings: turn the
+//                                    calendar back on, and have the provider
+//                                    show its consent screen
+//   /oauth/start?consent=1           have the provider show its consent screen
 
 type Context = { params: Promise<{ action: string }> };
 
@@ -52,13 +56,15 @@ const reason = (error: unknown): string => {
 };
 
 async function start(request: NextRequest) {
-  const connect = request.nextUrl.searchParams.get('connect') === '1';
-  const consent =
-    connect || request.nextUrl.searchParams.get('consent') === '1';
+  const query = request.nextUrl.searchParams;
+  const provider = query.get('provider') ?? 'google';
+  if (!isProvider(provider)) return go('/signin?error=failed');
+  const connect = query.get('connect') === '1';
+  const consent = connect || query.get('consent') === '1';
   let begun: { url: string; state: string };
   try {
     begun = await serverRequest({
-      path: '/auth/google/start',
+      path: `/auth/${provider}/start`,
       search: consent ? '?consent=1' : '',
       headers: { 'X-Dayloop-Client': visitorAddress(request.headers) },
     });
@@ -66,7 +72,7 @@ async function start(request: NextRequest) {
     return go(`/signin?error=${reason(error)}`);
   }
   const response = go(begun.url);
-  setOAuthFlow(response, { state: begun.state, connect, consent });
+  setOAuthFlow(response, { state: begun.state, provider, connect, consent });
   return response;
 }
 
@@ -80,7 +86,7 @@ async function callback(request: NextRequest) {
     return response;
   };
 
-  // They pressed Cancel at Google, or Google refused.
+  // They pressed Cancel at the provider, or it refused.
   if (query.get('error')) return stop('cancelled');
   const code = query.get('code');
   const state = query.get('state');
@@ -92,7 +98,7 @@ async function callback(request: NextRequest) {
   try {
     signedIn = await serverRequest({
       method: 'POST',
-      path: '/auth/google/callback',
+      path: `/auth/${flow.provider}/callback`,
       body: JSON.stringify({ code, connect: flow.connect }),
       headers: {
         'Content-Type': 'application/json',
@@ -114,6 +120,12 @@ async function callback(request: NextRequest) {
       clearOAuthFlow(response);
       return response;
     }
+    // The address signs in with the other provider: say which.
+    if (error instanceof ServerAPIError && error.errorName === 'WrongProvider') {
+      const theirs = (error.details as { provider?: unknown } | undefined)
+        ?.provider;
+      if (isProvider(theirs)) return stop(`use-${theirs}`);
+    }
     return stop(reason(error));
   }
 
@@ -122,7 +134,11 @@ async function callback(request: NextRequest) {
   // the screen asked for. Once only: `consent` says it has been done.
   const again = signedIn.reconsent && !flow.consent;
   const response = go(
-    again ? '/oauth/start?consent=1' : flow.connect ? '/settings' : '/'
+    again
+      ? startPath(flow.provider, { consent: true })
+      : flow.connect
+        ? '/settings'
+        : '/'
   );
   setSession(response, signedIn.token);
   clearOAuthFlow(response);

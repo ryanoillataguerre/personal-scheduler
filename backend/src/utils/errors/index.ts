@@ -7,6 +7,7 @@ import NotInvitedError from './NotInvitedError.js';
 import TooManyRequestsError from './TooManyRequestsError.js';
 import UnauthorizedError from './UnauthorizedError.js';
 import UnprocessableEntityError from './UnprocessableEntityError.js';
+import WrongProviderError from './WrongProviderError.js';
 
 export {
   BadRequestError,
@@ -18,4 +19,5 @@ export {
   TooManyRequestsError,
   UnauthorizedError,
   UnprocessableEntityError,
+  WrongProviderError,
 };

@@ -1,9 +1,9 @@
 // The loop: sweep missed blocks back into the queue, rebuild the plan from
-// now, save it, and push the difference to Google Calendar.
+// now, save it, and push the difference to the user's calendar.
 import { Block, Habit, Task } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { recordOutcomes, removeBlocks } from '../blocks/queries.js';
-import GoogleService from '../google/service.js';
+import CalendarService from '../calendar/service.js';
 import { habitDays } from '../habits/periods.js';
 import HabitsService from '../habits/service.js';
 import { expandWindows, Hours, upgradeHours } from '../hours/hours.js';
@@ -70,7 +70,10 @@ interface Sync {
 }
 const syncs = new Map<string, Sync>();
 
-function syncCalendar(userId: string, google: GoogleService): Promise<void> {
+function syncCalendar(
+  userId: string,
+  calendar: CalendarService
+): Promise<void> {
   const current = syncs.get(userId);
   if (current) {
     current.again = true;
@@ -81,7 +84,7 @@ function syncCalendar(userId: string, google: GoogleService): Promise<void> {
     try {
       do {
         mine.again = false;
-        await google.syncEvents(userId);
+        await calendar.syncEvents(userId);
       } while (mine.again);
     } finally {
       // In the same step as the last check of `again`, so a request that
@@ -304,10 +307,10 @@ class PlanService {
     userId: string,
     syncInBackground: boolean
   ): Promise<PlanInfo> {
-    const google = new GoogleService(this.db);
+    const calendar = new CalendarService(this.db);
     const now = Date.now();
     const s = await new SettingsService(this.db).get(userId);
-    const busy = await google.fetchBusy(
+    const busy = await calendar.fetchBusy(
       userId,
       now,
       now + s.horizonDays * 24 * 60 * MIN
@@ -315,7 +318,7 @@ class PlanService {
     const info = await withUserLock(userId, () =>
       this.planNow(userId, Date.now(), busy)
     );
-    const synced = syncCalendar(userId, google);
+    const synced = syncCalendar(userId, calendar);
     if (syncInBackground) {
       // syncEvents keeps its own failures for the app to show. This is for
       // anything else, so that it is logged and not left unhandled.
@@ -330,8 +333,8 @@ class PlanService {
    * Fetch busy time, rebuild this user's plan and sync it to their calendar.
    *
    * With `syncInBackground` the answer comes as soon as the plan is saved and
-   * the calendar catches up afterwards: writing events to Google takes a call
-   * each, and someone who has just tapped Done should not wait for them.
+   * the calendar catches up afterwards: writing events takes a call each,
+   * and someone who has just tapped Done should not wait for them.
    * Blocks stay flagged until they are synced, so a sync that is cut short is
    * picked up by the next one.
    */

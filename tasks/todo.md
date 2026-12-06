@@ -90,3 +90,50 @@ Branch: `fix/plan-block-proportions`. Why: a block's height was `minutes / 20` r
 - A block grows past its time when it has more to show: a title that wraps, tags, a deadline, or its buttons (the block under way and one waiting to be marked always show theirs).
 - Not to scale, on purpose: gaps between blocks and hours with nothing planned stay closed up, so an empty afternoon is not a screen of blank space.
 - Not checked on the phone itself: Chrome on Linux has no SF Rounded, so line heights on iOS may differ by a pixel or two.
+
+---
+
+# Sign in with Microsoft, and use an Outlook calendar
+
+Branch: `feat/microsoft-sign-in`. Why: a friend's calendar is in Outlook, and Google was the only way in, so he could not use Dayloop at all.
+
+The shape: an account signs in with Google or with Microsoft, chosen on the sign-in page, and its calendar is at the same place. One way in per account: an address that already signs in with Google is told to use Google, and the other way round. Microsoft covers personal accounts (Outlook.com, Hotmail, Live) and work or school accounts (Microsoft 365), through the `common` endpoint.
+
+## Steps
+
+- [x] 1. Schema: `users.microsoft_id` (tenant and object id, which outlive a re-registered app); `google_accounts` renamed `calendar_accounts` (`CalendarAccount`), rows kept. Migration written by hand as renames, so the owner's Google connection survives it
+- [x] 2. Calendar module (`backend/src/calendar/`): what was GoogleService and does not depend on Google moves here: connected, saving and merging tokens, disconnect, the last error, the busy-time fallback, and pushing blocks as events. Each provider supplies a `CalendarApi`: list calendars, make Dayloop's calendar, busy time, insert, patch and delete an event. The text of an event is shared
+- [x] 3. Google: `google/calendar.ts` is the Google `CalendarApi`; `google/oauth.ts` implements a shared `OAuthProvider`
+- [x] 4. Microsoft: `microsoft/oauth.ts` (authorize and token addresses, ID token claims checked, token refresh), `microsoft/calendar.ts` (Graph: `/me/calendars`, `calendarView` read for times only, events in the Dayloop calendar). An address counts as verified only for personal accounts or with `xms_edov`, since Microsoft's `email` claim is otherwise unverified
+- [x] 5. Sign-in: `/auth/microsoft/start` and `/callback` beside Google's; `/auth/providers` says which are set up; account lookup by the provider's id; the cross-provider refusal (`WrongProvider`); the pre-sign-in owner can be claimed only through Google
+- [x] 6. State and the rest of the backend: `state.calendar` (with `provider`) replaces `state.google`; `/calendar/disconnect` replaces `/google/disconnect`; deleting an account hands back the grant where the provider has a way to; production needs `OWNER_EMAIL` and at least one complete provider
+- [x] 7. Web: a button per configured provider on `/signin`; the provider kept in the `oauth` cookie; Settings' calendar card, notices, invite and account wording no longer say Google only
+- [x] 8. Config and docs: `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` in `.env.example` files and compose files; README section "Set up Microsoft sign-in"
+- [x] 9. Tests: Microsoft sign-in rules against a fake (verified address, cross-provider refusal, new account, calendar tokens); ID token checks; Graph busy-time parsing and event body; the calendar service against a fake `CalendarApi` (sync, gone events, busy fallback); existing tests moved to the new names
+
+## Review
+
+What was run:
+
+- Backend: `npm run lint`, `npm run build`, `npm test` (86). The integration tests (Prisma's engines and Docker were not reachable from this session) ran in CI on each push, 111 the last time, the new migration applied on top of the three before it.
+- Web: `npm run lint`, `npm run build`, `npm test` (108).
+
+Where the build differs from the plan:
+
+- `listCalendars` no longer throws: a failure is kept as the calendar's error, the same one sync and busy time use, so `state` reads one error.
+- An account from before sign-in can be claimed by either provider, not Google only. Microsoft drops its old Google connection in the same transaction (`CalendarService.dropAccess`), so Google tokens are never used as Microsoft's.
+- The ID token's signature is not checked: it comes straight from the token endpoint over TLS, which OpenID Connect allows. Its audience, issuer (against its tenant), expiry and object id are.
+
+An independent review of the diff found no way into another person's account and no token leak. What it raised, all fixed with tests:
+
+- All-day Outlook events came back at midnight UTC and were read that way, a day off in Los Angeles blocking 4 PM to 4 PM. They are now whole days in the user's zone (`isAllDay`).
+- A chosen Outlook calendar that was deleted or unshared failed every busy lookup. It is now left out, as Google's free/busy does.
+- On a server with Microsoft only, data from before sign-in could not be claimed at all.
+- The API pass-through checked the first two path parts, which a `..` part could step past. It refuses `.` and `..`.
+
+Left as they are: Dayloop reuses any calendar named "Dayloop" the user can edit, which could be one shared with them by someone else.
+
+Not verified here, for Ryan to check:
+
+- A real Microsoft sign-in, personal and work: the consent screen, the claims in a real ID token (`xms_edov` above all), and Graph's real answers. The Graph client is tested against answers written from Microsoft's documentation.
+- That a work account is let in at all: its organization may require an admin to approve unverified apps.

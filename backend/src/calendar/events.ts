@@ -1,8 +1,8 @@
-import type { calendar_v3 } from '@googleapis/calendar';
 import type { Block, Task } from '@prisma/client';
+import type { CalendarEvent } from './types.js';
 
-/** What a block looks like as a Google Calendar event. */
-export function eventBody(
+/** What a block says as a calendar event. Each provider lays it out its own way. */
+export function toCalendarEvent(
   block: Pick<Block, 'id' | 'start' | 'end' | 'status'>,
   task: Pick<
     Task,
@@ -16,7 +16,7 @@ export function eventBody(
     | 'notes'
   >,
   reminderMin: number | null
-): calendar_v3.Schema$Event {
+): CalendarEvent {
   const lines = [
     `Priority ${task.priority}`,
     `${task.doneMin} of ${task.durationMin} min done`,
@@ -26,19 +26,12 @@ export function eventBody(
   if (task.notes) lines.push('', task.notes);
   const done = block.status === 'Done';
   return {
-    summary: (done ? '✓ ' : '') + task.title,
+    blockId: block.id,
+    taskId: task.id,
+    title: (done ? '✓ ' : '') + task.title,
     description: lines.join('\n'),
-    start: { dateTime: block.start.toISOString() },
-    end: { dateTime: block.end.toISOString() },
-    reminders:
-      reminderMin === null || done
-        ? { useDefault: false, overrides: [] }
-        : {
-            useDefault: false,
-            overrides: [{ method: 'popup', minutes: reminderMin }],
-          },
-    extendedProperties: {
-      private: { dayloopBlock: block.id, dayloopTask: task.id },
-    },
+    start: block.start,
+    end: block.end,
+    reminderMin: done ? null : reminderMin,
   };
 }

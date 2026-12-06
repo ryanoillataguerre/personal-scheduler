@@ -1,5 +1,6 @@
 import type { BackupStatus } from '../backups/service.js';
-import type { CalendarInfo } from '../google/service.js';
+import type { Provider } from '../auth/oauth.js';
+import type { CalendarInfo } from '../calendar/types.js';
 import type { HabitDto, HabitProgress } from '../habits/types.js';
 import type { Hours } from '../hours/hours.js';
 import type { PlanInfo } from '../plan/types.js';
@@ -38,8 +39,10 @@ export interface State {
   hours: Hours;
   settings: Settings;
   plan: PlanInfo;
-  google: {
-    /** The server has an OAuth client. */
+  /** The user's calendar, at the provider they sign in with. */
+  calendar: {
+    provider: Provider;
+    /** The server has an OAuth client for that provider. */
     configured: boolean;
     /** This user's calendar is connected. */
     connected: boolean;

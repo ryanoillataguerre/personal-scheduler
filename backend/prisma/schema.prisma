@@ -43,6 +43,10 @@ model User {
   displayName  String?   @map("display_name")
   // Google's permanent id for the account. Email can change; this cannot.
   googleSub    String?   @unique @map("google_sub")
+  // Microsoft's permanent id for the account: "tenant id:object id". Set
+  // instead of googleSub for someone who signs in with Microsoft. Which of
+  // the two is set says where their calendar is.
+  microsoftId  String?   @unique @map("microsoft_id")
   // False after "Disconnect calendar", until they connect again.
   calendarSync Boolean   @default(true) @map("calendar_sync")
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -50,7 +54,7 @@ model User {
 
   settings            UserSettings?
   sessions            Session[]
-  googleAccount       GoogleAccount?
+  calendarAccount     CalendarAccount?
   tasks               Task[]
   habits              Habit[]
   plannedBlocks       Block[]
@@ -103,7 +107,7 @@ model UserSettings {
   bufferMin            Int      @default(0) @map("buffer_min")
   // Phone alert this many minutes before each block. Null means no alert.
   reminderMin          Int?     @default(0) @map("reminder_min")
-  // Google calendars whose events block time.
+  // Calendars whose events block time. "primary" is the account's main one.
   busyCalendars        String[] @default(["primary"]) @map("busy_calendars")
   // Aim to finish tasks with a deadline this many hours before they are due.
   deadlineCushionHours Int      @default(24) @map("deadline_cushion_hours")
@@ -117,7 +121,9 @@ model UserSettings {
   @@map("user_settings")
 }
 
-model GoogleAccount {
+// Access to the user's calendar, at Google or Microsoft: whichever they sign
+// in with (User.googleSub or User.microsoftId).
+model CalendarAccount {
   userId     String  @id @map("user_id")
   // OAuth tokens, including the refresh token.
   tokens     Json
@@ -126,7 +132,7 @@ model GoogleAccount {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@map("google_accounts")
+  @@map("calendar_accounts")
 }
 
 model Task {
@@ -181,7 +187,7 @@ model Block {
   start     DateTime
   end       DateTime
   status    BlockStatus @default(Planned)
-  // The Google Calendar event for this block, once it has one.
+  // The calendar event for this block, once it has one.
   eventId   String?     @map("event_id")
   // False when the event needs creating or updating.
   synced    Boolean     @default(false)
@@ -260,7 +266,7 @@ model BlockOutcome {
   @@map("block_outcomes")
 }
 
-// Calendar events of blocks that were removed, waiting to be deleted from Google.
+// Calendar events of blocks that were removed, waiting to be deleted from the calendar.
 model PendingEventDelete {
   id      String @id @default(uuid())
   userId  String @map("user_id")

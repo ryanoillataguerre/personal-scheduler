@@ -1,9 +1,9 @@
-// The calls to Google that sign a person in. They sit behind GoogleOAuth so
-// the tests can supply a fake and never talk to Google.
-import { OAuth2Client, type Credentials } from 'google-auth-library';
+// The calls to Google that sign a person in.
+import { OAuth2Client } from 'google-auth-library';
+import { redirectUri, type OAuthProvider } from '../auth/oauth.js';
 import { config } from '../utils/env.js';
 
-/** What Dayloop may do with a calendar. Deliberately narrow: see google/service.ts. */
+/** What Dayloop may do with a calendar. Deliberately narrow: see google/calendar.ts. */
 export const CALENDAR_SCOPES = [
   'https://www.googleapis.com/auth/calendar.app.created', // create and manage Dayloop's own calendar
   'https://www.googleapis.com/auth/calendar.freebusy', // see when you are busy, not what the events are
@@ -13,44 +13,6 @@ export const CALENDAR_SCOPES = [
 /** Who is signing in. */
 const SIGN_IN_SCOPES = ['openid', 'email', 'profile'];
 
-/** Who Google says a person is, read from a verified ID token. */
-export interface GoogleIdentity {
-  /** Google's permanent id for the account. */
-  sub: string;
-  /** Trimmed and lower-cased. */
-  email: string;
-  emailVerified: boolean;
-  name: string | null;
-}
-
-/** What one finished sign-in gives. */
-export interface GoogleSignIn {
-  identity: GoogleIdentity;
-  tokens: Credentials;
-  /** Whether all the calendar scopes were granted. People can untick them. */
-  calendarGranted: boolean;
-}
-
-export interface GoogleOAuth {
-  /**
-   * The Google page to send a person to. `consent` makes Google show its
-   * consent screen again, which is the only way to be sent a refresh token
-   * after the first time.
-   */
-  authUrl(state: string, consent: boolean): string;
-  /** Trade the code Google sent back for tokens, and verify who it is. */
-  exchange(code: string): Promise<GoogleSignIn>;
-  /** Take back a grant. Works with an access token or a refresh token. */
-  revoke(token: string): Promise<void>;
-}
-
-/** Whether the server has an OAuth client to sign people in with. */
-export const oauthConfigured = (): boolean =>
-  config.googleClientId !== '' && config.googleClientSecret !== '';
-
-/** Where Google sends people back to. Must match the OAuth client's redirect URI. */
-export const redirectUri = (): string => `${config.baseUrl}/oauth/callback`;
-
 /** An OAuth client that is not signed in as anyone. */
 export const oauthClient = (): OAuth2Client =>
   new OAuth2Client({
@@ -59,7 +21,7 @@ export const oauthClient = (): OAuth2Client =>
     redirectUri: redirectUri(),
   });
 
-export const googleOAuth: GoogleOAuth = {
+export const googleOAuth: OAuthProvider = {
   authUrl(state, consent) {
     return oauthClient().generateAuthUrl({
       access_type: 'offline',
@@ -87,7 +49,7 @@ export const googleOAuth: GoogleOAuth = {
     const granted = new Set((tokens.scope ?? '').split(' '));
     return {
       identity: {
-        sub: payload.sub,
+        id: payload.sub,
         email: payload.email.trim().toLowerCase(),
         emailVerified: payload.email_verified === true,
         name: payload.name ?? null,
