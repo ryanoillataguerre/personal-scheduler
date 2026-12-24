@@ -95,3 +95,31 @@ jobs:
 
       - name: Run Unit Tests
         run: npm test
+
+  # The Whisper image: it builds, and it can hear a recording from each kind
+  # of browser.
+  voice:
+    name: Voice image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: voice
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build
+        run: docker build -t dayloop-voice .
+
+      - name: Transcribe a recording
+        run: |
+          docker run -d --name voice -p 8000:8000 --memory 1600m dayloop-voice
+          for i in $(seq 30); do curl -sf localhost:8000/healthcheck && break; sleep 1; done
+          for file in test/chrome.webm test/safari.mp4; do
+            curl -sf --data-binary @$file localhost:8000/transcribe | tee /dev/stderr | grep -qi 'dentist tomorrow at 4.15'
+          done
+
+      - name: Logs
+        if: always()
+        run: docker logs voice

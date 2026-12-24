@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, FormEvent } from "react";
+import { VoiceButton } from "@/components/composer/VoiceButton";
 import { useAppState } from "@/contexts/StateContext";
 import { useComposer } from "@/contexts/ComposerContext";
 import { useUi } from "@/contexts/UiContext";
@@ -91,6 +92,7 @@ export function Composer() {
           maxLength={300}
           enterKeyHint="done"
         />
+        {S.helpers.voice && <VoiceButton onText={c.setSpoken} />}
         {c.text && (
           <button className="btn" type="submit" disabled={!input || c.saving}>
             {editing ? "Save" : "Add"}
@@ -156,6 +158,7 @@ export function Composer() {
           {input.tags.map((t) => (
             <span className="fact" key={t}>{`#${t}`}</span>
           ))}
+          {c.reading && <span className="reading">Reading…</span>}
           <p className={`lands ${land?.warn || c.problem ? "warn" : ""}`} role="status">
             <b>{c.problem ?? land?.text}</b>
             {land && !c.problem && land.detail && ` ${land.detail}`}

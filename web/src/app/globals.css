@@ -318,6 +318,14 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.875em; overflow
   font-size: clamp(1.25rem, 2.2vw, 1.75rem); font-weight: 500; letter-spacing: -0.015em; outline: 0;
 }
 .composer input#line::placeholder { color: var(--muted); opacity: 0.8; }
+.mic {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 2.75rem; min-height: 2.75rem;
+  border: 0; border-radius: 999px; background: var(--surface); color: var(--ink); padding: 0 0.7rem; font-weight: 600;
+}
+.mic:hover { background: var(--line); }
+.mic.on { background: var(--p1); color: var(--on-color); padding-inline: 1rem; }
+.mic:disabled { opacity: 0.6; }
+.reading { color: var(--muted); font-size: 0.875rem; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-top: 0.3rem; }
 .facts select, .fact {
   width: auto; min-height: 2.25rem; border: 1px solid var(--line); border-radius: 999px; padding: 0 0.85rem;

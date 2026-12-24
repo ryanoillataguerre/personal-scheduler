@@ -10,6 +10,7 @@ import type {
   Invite,
   Member,
   PlanPreview,
+  ReadFacts,
   Review,
   SessionInfo,
   Settings,
@@ -39,6 +40,20 @@ export const plan = {
       path: '/plan/preview',
       body: { id, task },
     }),
+};
+
+/** Help with adding a task. Each is there only if State.helpers says so. */
+export const helpers = {
+  /** What was said in a recording. */
+  voice: (recording: Blob) =>
+    apiClient.request<{ text: string }>({
+      method: 'POST',
+      path: '/voice',
+      body: recording,
+    }),
+  /** What a model makes of a line. */
+  read: (text: string) =>
+    apiClient.request<ReadFacts>({ method: 'POST', path: '/read', body: { text } }),
 };
 
 export const tasks = {
@@ -139,6 +154,7 @@ export const api = {
   state,
   plan,
   review,
+  helpers,
   tasks,
   blocks,
   habits,

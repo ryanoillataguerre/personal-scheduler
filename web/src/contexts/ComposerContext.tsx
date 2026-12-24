@@ -11,18 +11,22 @@ import {
 } from "react";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
-import { landing, toInput, type Chosen } from "@/lib/draft";
+import { landing, mergeFacts, toInput, type Chosen } from "@/lib/draft";
 import { api } from "@/lib/endpoints";
 import { dayKey, minuteOfDay } from "@/lib/format";
-import { parseTask, type Facts } from "@/lib/parse";
+import { mayHoldMore, parseTask, type Facts } from "@/lib/parse";
 import { blockNames } from "@/lib/wording";
-import type { PlanPreview, State, Task, TaskInput } from "@/types/api";
+import type { PlanPreview, ReadFacts, State, Task, TaskInput } from "@/types/api";
 
 // The line at the top of the main screen, and everything read from it. It is
 // shared because the week draws the same draft the line is describing.
 interface ComposerContextType {
   text: string;
   setText: (text: string) => void;
+  /** Put in what was said. It is always given to the model, if there is one. */
+  setSpoken: (text: string) => void;
+  /** The model is working on the line. */
+  reading: boolean;
   /** What the chips were set to by hand. */
   chosen: Chosen;
   choose: (change: Chosen) => void;
@@ -45,6 +49,8 @@ const ComposerContext = createContext<ComposerContextType | undefined>(undefined
 
 /** Long enough that a word being typed is one request, short enough to feel live. */
 const PREVIEW_MS = 180;
+/** The model is asked once the typing has stopped, not along the way. */
+const READ_MS = 700;
 
 /**
  * Read the line. While a task is being changed the line starts as its title,
@@ -73,15 +79,55 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   const [chosen, setChosen] = useState<Chosen>({});
   const [editing, setEditing] = useState<Task | null>(null);
   const [saving, setSaving] = useState(false);
+  const [spoken, setSpokenLine] = useState<string | null>(null);
+  // What the model made of a line, or null if it failed. Good for that line only.
+  const [model, setModel] = useState<{ text: string; facts: ReadFacts | null } | null>(null);
   const [answer, setAnswer] = useState<{
     key: string;
     preview: PlanPreview | null;
     problem: string | null;
   } | null>(null);
 
-  const facts = useMemo(
+  const rules = useMemo(
     () => (S ? read(text, editing, S) : null),
     [S, text, editing]
+  );
+  // The rules are instant and handle the usual ways of putting it. The model
+  // is asked when they leave words about time behind, or about speech, which
+  // is looser. Never about a task being changed: its title is settled.
+  const unsure =
+    Boolean(S?.helpers.reader) &&
+    !editing &&
+    rules !== null &&
+    (spoken === text || mayHoldMore(rules.title));
+  const asked = model?.text === text;
+  const reading = unsure && !asked;
+  useEffect(() => {
+    if (!reading) return;
+    let stale = false;
+    const timer = setTimeout(
+      () => {
+        api.helpers.read(text).then(
+          (facts) => {
+            if (!stale) setModel({ text, facts });
+          },
+          // Nothing is lost: what the rules read stands.
+          () => {
+            if (!stale) setModel({ text, facts: null });
+          }
+        );
+      },
+      spoken === text ? 0 : READ_MS
+    );
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [reading, text, spoken]);
+  const answered = unsure && asked ? model.facts : null;
+  const facts = useMemo(
+    () => (rules && answered ? mergeFacts(rules, answered) : rules),
+    [rules, answered]
   );
   const input = useMemo(
     () => (facts?.title ? toInput(facts, chosen, editing, tagFilter) : null),
@@ -129,6 +175,13 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     },
     [editing]
   );
+
+  const setSpoken = useCallback((said: string) => {
+    setSpokenLine(said);
+    setLine(said);
+    setChosen({});
+    setEditing(null);
+  }, []);
 
   const edit = useCallback((task: Task) => {
     setLine(task.title);
@@ -181,6 +234,8 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
       value={{
         text,
         setText,
+        setSpoken,
+        reading,
         chosen,
         choose: (change) => setChosen({ ...chosen, ...change }),
         editing,

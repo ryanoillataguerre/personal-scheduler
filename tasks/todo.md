@@ -1,3 +1,23 @@
+# Speaking a task, and harder wording
+
+Branch: `feat/voice-and-smart-timing`, on top of `feat/one-line-multi-calendar`.
+
+- [x] 1. `voice/`: Whisper base.en on the processor, in its own container
+- [x] 2. Backend: `POST /voice`, `POST /read` (OpenRouter), `helpers` in the state
+- [x] 3. Web: the record button; the model asked only when the rules are unsure
+- [x] 4. CI builds the voice image and has it transcribe a recording from each kind of browser
+- [x] 5. README, tests
+
+## Review
+
+- Run here: lint, build, unit and integration tests; the voice server itself on spoken tasks in Chrome's and Safari's formats (each in under half a second on 2 cores, about 620 MB); a spoken task from the button to the plan in Chrome.
+- Whisper writes "four fifteen" as 4.15. The rules read that as a time after "at" or before am/pm.
+- `web`'s pass-through read every body as text, which ruins a recording. It passes bytes now.
+- Not verified here: a real OpenRouter key and model, a real microphone, Safari.
+- The processor and not the graphics card: the card is full with the local LLM, and base.en does not need it.
+
+---
+
 # One line in, scheduled: the new main screen
 
 Plan: `docs/plans/2026-12-24-feat-one-line-multi-calendar-plan.md`, step 1. Branch: `feat/one-line-multi-calendar`.

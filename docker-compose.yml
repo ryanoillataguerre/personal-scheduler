@@ -50,9 +50,27 @@ services:
       OWNER_EMAIL: ${OWNER_EMAIL:-}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       BACKUP_DIR: /backups
+      # Speaking a task: see `voice` below. Set VOICE_URL to nothing to turn it off.
+      VOICE_URL: ${VOICE_URL-http://voice:8000}
+      # Optional. Reads timing the app's own rules cannot make out.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
     volumes:
       # Read to show the last backup in Settings, written by "Back up now".
       - ${HOST_BACKUP_DIR:-./backups}:/backups
+
+  # Whisper, on this machine. It turns a spoken task into text and keeps
+  # nothing. No published port: only the backend can reach it.
+  voice:
+    build:
+      context: ./voice
+      args:
+        WHISPER_MODEL: ${WHISPER_MODEL:-base.en}
+    restart: unless-stopped
+    environment:
+      THREADS: ${VOICE_THREADS:-4}
+    # Room for either model, and a ceiling so it can never crowd out the rest.
+    mem_limit: 1600m
 
   web:
     build: ./web

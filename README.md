@@ -39,6 +39,24 @@ Click a task to change it on the same line, and `/` puts the cursor there from a
 
 The preview is the real planner, run on your real data and then undone (`POST /plan/preview`), so it cannot disagree with the plan you get.
 
+### Saying it
+
+The microphone beside the line records a task: press it, talk, press again. The words land in the line and are read like typed ones, to be checked before Enter.
+
+The recording goes to the `voice` container, which runs [Whisper](https://github.com/openai/whisper) on the same machine. It is not stored, and it is not sent anywhere else. The model is part of the image, so the first build downloads about 200 MB. It uses the processor, not the graphics card, and about 650 MB of memory. For better hearing of names, set `WHISPER_MODEL=small.en` and rebuild: twice the memory, about twice the time. `VOICE_URL=` (empty) hides the button.
+
+Browsers offer the microphone only over `https://` and on `localhost`.
+
+### Harder wording
+
+Dates, times and lengths are read by rules in the browser, at once. When they leave words about time in the title ("once I get back from the morning run"), and for everything spoken, the line can also go to a cheap language model through [OpenRouter](https://openrouter.ai). This is off until you set `OPENROUTER_API_KEY`.
+
+- What is sent: the line, and today's date. Nothing else. Requests ask for hosts that do not store them.
+- The rules win where they found a date. The model fills in the rest, and tidies the title.
+- If it fails or takes over 10 seconds, what the rules read stands.
+- The model is `deepseek/deepseek-v4.1-flash-1214`, two cents per million tokens in and ten out in December 2026: a line costs well under a hundredth of a cent. `OPENROUTER_MODEL` picks another. It has to support structured outputs and be able to run without reasoning.
+- It is used for everyone on the server, on your key, up to 30 lines a minute each.
+
 ## Named blocks
 
 Each block of hours can be given a name, such as `focus`, `home` or `review`. A task or habit can then be limited to the blocks you pick for it, any number of them:
@@ -141,13 +159,14 @@ Open http://localhost:8787 on the machine and sign in with Google.
 
 Dayloop signs people in with Google and nothing else, so it needs three settings before it will start: `OWNER_EMAIL`, your own Google address, and the `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from [Set up Google sign-in](#set-up-google-sign-in). Without them the backend stops at startup and says which is missing.
 
-This starts four containers:
+This starts five containers:
 
 | Container | What it does |
 | --- | --- |
 | `web` | The app you open: a Next.js server. The only one with a port on the machine (`127.0.0.1:8787`). |
 | `api-service` | The backend: planning, habits, Google Calendar. Reachable only by `web`. |
 | `postgres` | The database. |
+| `voice` | Whisper: turns a spoken task into text. Reachable only by `api-service`. |
 | `backup` | Writes a dump of the database every day. |
 
 Settings go in a `.env` file next to `docker-compose.yml`. `OWNER_EMAIL` marks you as the owner of the server. The owner can always sign in, decides who else may (see [Accounts](#accounts)), and is the only one who sees the People and Backups sections in Settings.
@@ -265,6 +284,7 @@ The same `docker-compose.yml` runs under [Coolify](https://coolify.io), which th
    | `OWNER_EMAIL` | The address of your own Google account. Required. |
    | `POSTGRES_PASSWORD` | Letters and digits of your choosing, before the first deploy |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From Google Cloud Console. Required. |
+   | `OPENROUTER_API_KEY` | Optional. See [Harder wording](#harder-wording). |
 
    The two folders are created on first deploy. Giving them absolute paths keeps the database out of Coolify's own working folder, so deleting the resource in Coolify does not take your data with it. Reading these names needs Coolify 4.7.7 or newer.
 5. Deploy. The resource shows as healthy a few seconds after the containers start.
