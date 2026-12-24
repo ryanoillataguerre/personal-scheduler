@@ -39,7 +39,8 @@ async function forward(request: NextRequest, { params }: Context) {
       // anywhere but a path on the backend.
       path: `/${path.map(encodeURIComponent).join('/')}`,
       search: request.nextUrl.search,
-      body: await request.text(),
+      // As bytes: a recording is not text, and reading it as text ruins it.
+      body: await request.arrayBuffer(),
       headers: {
         'Content-Type': request.headers.get('content-type'),
         // Passed on only when the browser sent it. The backend refuses changes

@@ -179,7 +179,13 @@ export function parseTask(raw: string, now: Clock): Facts {
     .replace(/[–—]/g, '-')
     .replace(/\b([ap])\.\s?m\.?(?=[\s,;)]|$)/gi, '$1m')
     .replace(/\bo['’]?clock\b/gi, '')
-    .replace(/\s+/g, ' ');
+    // Whisper writes "four fifteen" as 4.15.
+    .replace(/\b(at |from |until |till )(\d{1,2})\.([0-5]\d)(?![\d.])/gi, '$1$2:$3')
+    .replace(/\b(\d{1,2})\.([0-5]\d)(?= ?[ap]m\b)/gi, '$1:$2')
+    .replace(/\s+/g, ' ')
+    // How people start when they say a task out loud.
+    .replace(/^ (?:(?:u[hm]+|er+|ok(?:ay)?|hey|please)[,.]* )+(?=\S)/i, ' ')
+    .replace(/^ (?:remind me to|i (?:need|have|want) to|i've got to|i gotta) (?=\S)/i, ' ');
 
   const on = (name: string, p?: string): boolean => {
     const date = dateOf(name, today);

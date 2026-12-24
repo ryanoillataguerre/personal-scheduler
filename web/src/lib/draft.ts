@@ -1,6 +1,6 @@
 // From the line someone types, and the chips under it, to the task to save,
 // and what to say about where it lands. Pure functions.
-import type { PlanPreview, State, Task, TaskInput } from '@/types/api';
+import type { PlanPreview, ReadFacts, State, Task, TaskInput } from '@/types/api';
 import { clockTime, dayKey, dur, plural, shortDate, when } from './format';
 import { addDays, type Facts } from './parse';
 
@@ -13,6 +13,34 @@ export const DEFAULT_MIN = 60;
 const PIECE_MIN = 30;
 
 const unique = (list: string[]) => [...new Set(list)];
+
+/**
+ * What the rules read, filled in with what a model read. The rules win where
+ * they found something: they are exact about dates, and a cheap model is not
+ * always. The title is the model's, since it is what the rules could not
+ * finish taking apart.
+ */
+export function mergeFacts(rules: Facts, model: ReadFacts): Facts {
+  const f: Facts = { ...rules, title: model.title };
+  f.durationMin ??= model.durationMin ?? undefined;
+  f.priority ??= model.priority ?? undefined;
+  if (rules.fixedAt) return f;
+  // The rules had the day and the model found the time on it.
+  const oneDay = rules.dueDate && rules.dueDate === rules.startDate;
+  const nothing = !rules.dueDate && !rules.startDate;
+  if (model.fixedAt && (nothing || (oneDay && model.fixedAt.startsWith(rules.dueDate!)))) {
+    delete f.dueDate;
+    delete f.startDate;
+    f.fixedAt = model.fixedAt;
+  } else if (nothing) {
+    f.dueDate = model.dueDate ?? undefined;
+    f.startDate = model.startDate ?? undefined;
+  } else {
+    if (!f.dueDate && model.dueDate && model.dueDate >= f.startDate!) f.dueDate = model.dueDate;
+    if (!f.startDate && model.startDate && model.startDate <= f.dueDate!) f.startDate = model.startDate;
+  }
+  return f;
+}
 
 /** The smallest piece: work of an hour or less stays whole. */
 export const pieceFor = (durationMin: number): number =>

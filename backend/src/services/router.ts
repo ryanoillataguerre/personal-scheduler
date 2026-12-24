@@ -7,11 +7,13 @@ import habitsRouter from '../habits/router.js';
 import hoursRouter from '../hours/router.js';
 import invitesRouter from '../invites/router.js';
 import planRouter from '../plan/router.js';
+import readerRouter from '../reader/router.js';
 import reviewRouter from '../review/router.js';
 import settingsRouter from '../settings/router.js';
 import stateRouter from '../state/router.js';
 import tasksRouter from '../tasks/router.js';
 import usersRouter from '../users/router.js';
+import voiceRouter from '../voice/router.js';
 import {
   errorPassthrough,
   requireUser,
@@ -32,6 +34,8 @@ baseRouter.use('/auth', authRouter);
 baseRouter.use('/state', stateRouter);
 baseRouter.use('/plan', planRouter);
 baseRouter.use('/review', reviewRouter);
+baseRouter.use('/read', readerRouter);
+baseRouter.use('/voice', voiceRouter);
 baseRouter.use('/tasks', tasksRouter);
 baseRouter.use('/blocks', blocksRouter);
 baseRouter.use('/habits', habitsRouter);

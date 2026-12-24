@@ -29,7 +29,7 @@ interface ServerRequestConfig {
   /** Query string, including the "?". */
   search?: string;
   /** The request body, already serialized. */
-  body?: string;
+  body?: string | ArrayBuffer;
   /** Headers to pass on. Only the ones named here reach the backend. */
   headers?: Record<string, string | null>;
 }

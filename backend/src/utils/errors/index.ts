@@ -1,3 +1,4 @@
+import BadGatewayError from './BadGatewayError.js';
 import BadRequestError from './BadRequestError.js';
 import CustomError from './CustomError.js';
 import ForbiddenError from './ForbiddenError.js';
@@ -9,6 +10,7 @@ import UnauthorizedError from './UnauthorizedError.js';
 import UnprocessableEntityError from './UnprocessableEntityError.js';
 
 export {
+  BadGatewayError,
   BadRequestError,
   CustomError,
   ForbiddenError,

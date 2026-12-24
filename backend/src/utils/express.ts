@@ -127,6 +127,19 @@ export const userLimit = rateLimit({
   legacyHeaders: false,
 });
 
+/**
+ * For what costs the owner of the server something each time: the processor,
+ * for voice, and money, for the model. Counted for each user and together.
+ */
+export const helperLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 30,
+  keyGenerator: (req: Request) => req.userId ?? visitor(req),
+  handler: tooMany,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+});
+
 /** For things that concern the server and not one person's plan, such as backups. */
 export const requireOwner = async (
   req: Request,

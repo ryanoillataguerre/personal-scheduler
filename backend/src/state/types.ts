@@ -56,6 +56,13 @@ export interface State {
     calendars: CalendarInfo[];
     redirectUri: string;
   };
+  /** What this server can help with when adding a task. */
+  helpers: {
+    /** A recording can be turned into text: POST /voice. */
+    voice: boolean;
+    /** A model can read what the app's rules cannot: POST /read. */
+    reader: boolean;
+  };
   /** Database backups. Null for everyone but the owner of the server. */
   backup: BackupStatus | null;
 }

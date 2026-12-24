@@ -18,6 +18,7 @@ export interface RequestConfig {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Path on the backend, starting with "/". */
   path: string;
+  /** An object is sent as JSON, a recording as it is. */
   body?: object;
 }
 
@@ -31,12 +32,13 @@ class APIClient {
       // image tag cannot send a custom header, which rules out cross-site requests.
       'X-Dayloop': '1',
     };
-    if (body) headers['Content-Type'] = 'application/json';
+    const file = body instanceof Blob;
+    if (body) headers['Content-Type'] = file ? body.type : 'application/json';
 
     const response = await fetch(`/api${path}`, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: file ? body : body ? JSON.stringify(body) : undefined,
     });
 
     const data = await response.json().catch(() => ({}));

@@ -142,6 +142,16 @@ export interface PlanPreview {
   plan: PlanInfo;
 }
 
+/** What a model made of a line. Null for what the line does not say. */
+export interface ReadFacts {
+  title: string;
+  priority: number | null;
+  durationMin: number | null;
+  dueDate: string | null;
+  startDate: string | null;
+  fixedAt: string | null;
+}
+
 export interface CalendarInfo {
   id: string;
   name: string;
@@ -178,6 +188,8 @@ export interface State {
     calendars: CalendarInfo[];
     redirectUri: string;
   };
+  /** What the server can help with when adding a task. */
+  helpers: { voice: boolean; reader: boolean };
   /** Null unless you are the owner of the server. */
   backup: BackupStatus | null;
 }
