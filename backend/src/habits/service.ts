@@ -49,7 +49,7 @@ class HabitsService {
     return habit;
   }
 
-  /** The user's habits, in the order the Habits tab shows them. */
+  /** The user's habits, in the order the Habits page shows them. */
   async list(userId: string): Promise<Habit[]> {
     return this.db.habit.findMany({
       where: { userId, deletedAt: null },
@@ -96,7 +96,7 @@ class HabitsService {
 
   /**
    * Delete a habit. The row is kept and marked deleted, so its finished
-   * occurrences still point at it and stay off the Tasks tab.
+   * occurrences still point at it and stay off the task list.
    */
   async delete(userId: string, id: string, now = Date.now()): Promise<void> {
     await this.get(userId, id);

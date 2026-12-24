@@ -16,7 +16,13 @@ class ReviewService {
 
     const [done, outcomes, occurrences, finished] = await Promise.all([
       this.db.block.findMany({
-        where: { userId, status: 'Done', start: { gte: from } },
+        // Work only: an event that has passed is not something you did.
+        where: {
+          userId,
+          status: 'Done',
+          start: { gte: from },
+          task: { fixedAt: null },
+        },
         include: {
           task: { select: { title: true, tags: true, habitId: true } },
         },
@@ -34,6 +40,7 @@ class ReviewService {
         where: {
           userId,
           habitId: null,
+          fixedAt: null,
           status: 'Done',
           completedAt: { gte: from },
         },

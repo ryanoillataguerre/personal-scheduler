@@ -14,7 +14,7 @@ import type { Hours } from "@/types/api";
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
 /**
- * The Hours tab. Everything here edits a draft: the week chart draws from the
+ * The Hours page. Everything here edits a draft: the week chart draws from the
  * draft, and nothing is sent to the server until Save.
  */
 export default function HoursPage() {

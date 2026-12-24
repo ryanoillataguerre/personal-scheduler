@@ -14,17 +14,22 @@ export function eventBody(
     | 'dueDate'
     | 'tags'
     | 'notes'
+    | 'fixedAt'
   >,
   reminderMin: number | null
 ): calendar_v3.Schema$Event {
-  const lines = [
-    `Priority ${task.priority}`,
-    `${task.doneMin} of ${task.durationMin} min done`,
-  ];
+  // An event has no priority or progress worth saying.
+  const lines = task.fixedAt
+    ? []
+    : [
+        `Priority ${task.priority}`,
+        `${task.doneMin} of ${task.durationMin} min done`,
+      ];
   if (task.dueDate) lines.push(`Due ${task.dueDate}`);
   if (task.tags.length) lines.push(`Tags: ${task.tags.join(', ')}`);
-  if (task.notes) lines.push('', task.notes);
-  const done = block.status === 'Done';
+  if (task.notes) lines.push(...(lines.length ? [''] : []), task.notes);
+  // An event simply passes. Only work gets a tick.
+  const done = block.status === 'Done' && !task.fixedAt;
   return {
     summary: (done ? '✓ ' : '') + task.title,
     description: lines.join('\n'),

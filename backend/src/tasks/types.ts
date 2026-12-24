@@ -17,6 +17,8 @@ export interface TaskInput {
   dueDate: string | null;
   /** "YYYY-MM-DD": the first day it may be planned on. Null to plan it as soon as it fits. */
   startDate: string | null;
+  /** "YYYY-MM-DDTHH:MM" on the user's clock: an event, which stays at that time. Null for a task. */
+  fixedAt: string | null;
 }
 
 /**
@@ -41,6 +43,7 @@ export interface TaskDto {
   habitId: string | null;
   dueDate: string | null;
   startDate: string | null;
+  fixedAt: string | null;
 }
 
 export const toTaskDto = (t: Task): TaskDto => ({
@@ -60,4 +63,5 @@ export const toTaskDto = (t: Task): TaskDto => ({
   habitId: t.habitId,
   dueDate: t.dueDate,
   startDate: t.startDate,
+  fixedAt: t.fixedAt,
 });

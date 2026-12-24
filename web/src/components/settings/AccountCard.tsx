@@ -18,7 +18,7 @@ async function leave() {
 }
 
 /**
- * The Account card on the Settings tab: who is signed in, where, and the ways
+ * The Account card on the Settings page: who is signed in, where, and the ways
  * out. Everyone sees it.
  */
 export function AccountCard({ state: S }: { state: State }) {

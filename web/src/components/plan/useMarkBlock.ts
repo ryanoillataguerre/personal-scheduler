@@ -6,7 +6,7 @@ import { dur, fullDate } from "@/lib/format";
 import type { Block } from "@/types/api";
 
 /**
- * Marking a block from the Plan tab or the sheet it opens. Done keeps the
+ * Marking a block from the main screen or the sheet it opens. Done keeps the
  * block's id, so its toast can take it back: the minutes come off the task
  * and the time is planned again.
  */

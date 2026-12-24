@@ -172,7 +172,7 @@ export function summarize(input: {
       week.habits.push(mine);
     }
     // Time past what was asked counts in full, except that a day of a daily
-    // habit is one day however long it ran. The Habits tab counts the same way.
+    // habit is one day however long it ran. The Habits page counts the same way.
     mine.doneMin +=
       o.kind === 'daily'
         ? Math.min(o.doneMin, o.durationMin || o.sessionMin)

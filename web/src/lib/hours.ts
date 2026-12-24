@@ -1,4 +1,4 @@
-// Edits to the hours on the Hours tab. Pure: each takes what is there and
+// Edits to the hours on the Hours page. Pure: each takes what is there and
 // returns what should replace it, leaving the original alone.
 import type { HourRange } from '@/types/api';
 import { hhmm, toMinutes } from './format';

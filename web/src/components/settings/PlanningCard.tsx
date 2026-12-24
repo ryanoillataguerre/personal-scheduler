@@ -19,7 +19,7 @@ const ALERTS: [string, string][] = [
   ["15", "15 minutes before"],
 ];
 
-/** The Planning card on the Settings tab. */
+/** The Planning card on the Settings page. */
 export function PlanningCard({
   fields: f,
   onChange,

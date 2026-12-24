@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode } from "react";
+import { ComposerProvider } from "@/contexts/ComposerContext";
 import { StateProvider } from "@/contexts/StateContext";
 import { UiProvider } from "@/contexts/UiContext";
 
@@ -11,7 +12,9 @@ interface ProvidersProps {
 export function Providers({ children }: ProvidersProps) {
   return (
     <StateProvider>
-      <UiProvider>{children}</UiProvider>
+      <UiProvider>
+        <ComposerProvider>{children}</ComposerProvider>
+      </UiProvider>
     </StateProvider>
   );
 }

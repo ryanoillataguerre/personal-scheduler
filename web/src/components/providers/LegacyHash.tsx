@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const TABS = ["tasks", "habits", "hours", "settings"];
+const TABS = ["habits", "hours", "settings"];
 
 /**
  * The tabs used to be #hash addresses on one page. A saved link such as

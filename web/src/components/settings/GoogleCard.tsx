@@ -3,7 +3,7 @@
 import type { State } from "@/types/api";
 
 /**
- * The Google Calendar card on the Settings tab. Signing in is on the Account
+ * The Google Calendar card on the Settings page. Signing in is on the Account
  * card; this one is about the calendar only. It shows a Connect button, or
  * the calendars to treat as busy.
  */

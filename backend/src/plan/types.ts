@@ -1,5 +1,17 @@
+import type { BlockDto } from '../state/types.js';
+import type { TaskDto } from '../tasks/types.js';
+
 /** Block edges are rounded to this many minutes. */
 export const GRANULARITY_MIN = 5;
+
+/** What the plan would be with a task added or changed. Nothing is saved. */
+export interface PlanPreview {
+  /** The task as it would be. A new one has an id that will not be kept. */
+  task: TaskDto;
+  /** Blocks from today on, as in State. */
+  blocks: BlockDto[];
+  plan: PlanInfo;
+}
 
 /** What the last planning run found. Shown as notices in the app. */
 export interface PlanInfo {

@@ -9,6 +9,7 @@ import type {
   Hours,
   Invite,
   Member,
+  PlanPreview,
   Review,
   SessionInfo,
   Settings,
@@ -31,6 +32,13 @@ export const review = {
 export const plan = {
   /** Rebuild the plan now. */
   replan: () => post('/plan/replan'),
+  /** What the plan would be with this task added, or changed. Saves nothing. */
+  preview: (task: TaskInput, id?: string) =>
+    apiClient.request<PlanPreview>({
+      method: 'POST',
+      path: '/plan/preview',
+      body: { id, task },
+    }),
 };
 
 export const tasks = {

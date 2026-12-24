@@ -17,6 +17,7 @@ const task = {
   dueDate: '2026-12-11',
   tags: ['money', 'paperwork'],
   notes: 'Receipts are in the drawer',
+  fixedAt: null as string | null,
 };
 
 test('a planned block becomes an event with its details and an alert', () => {
@@ -47,4 +48,16 @@ test('a done block is ticked and has no alert; optional lines are left out', () 
     useDefault: false,
     overrides: [],
   });
+});
+
+test('an event says only what was written on it, and is not ticked when it passes', () => {
+  const dentist = {
+    ...task,
+    dueDate: null,
+    tags: [],
+    fixedAt: '2026-12-07T09:00',
+  };
+  const event = eventBody({ ...block, status: 'Done' }, dentist, 10);
+  assert.equal(event.summary, 'Taxes');
+  assert.equal(event.description, 'Receipts are in the drawer');
 });

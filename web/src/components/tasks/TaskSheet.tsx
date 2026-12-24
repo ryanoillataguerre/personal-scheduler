@@ -16,23 +16,34 @@ import type { State, Task, TaskInput } from "@/types/api";
  * when the sheet opens, and are its own from then on: a refresh of the state
  * in the background never resets what is being typed.
  */
-export function TaskSheet({ task, state: S }: { task: Task | null; state: State }) {
+export function TaskSheet({
+  task,
+  draft,
+  state: S,
+}: {
+  task: Task | null;
+  /** What was typed so far, to carry on from. */
+  draft?: TaskInput;
+  state: State;
+}) {
   const { act } = useAppState();
   const { closeSheet, tagFilter } = useUi();
   const isNew = !task;
+  const from = draft ?? task;
 
-  const [title, setTitle] = useState(task?.title ?? "");
-  const [priority, setPriority] = useState(task?.priority ?? 2);
-  const [durationMin, setDurationMin] = useState(String(task?.durationMin ?? 60));
-  const [minChunkMin, setMinChunkMin] = useState(String(task?.minChunkMin ?? 30));
-  const [startDate, setStartDate] = useState(task?.startDate ?? "");
-  const [dueDate, setDueDate] = useState(task?.dueDate ?? "");
-  const [blocks, setBlocks] = useState(task?.blocks ?? []);
-  const [notes, setNotes] = useState(task?.notes ?? "");
+  const [title, setTitle] = useState(from?.title ?? "");
+  const [priority, setPriority] = useState(from?.priority ?? 2);
+  const [durationMin, setDurationMin] = useState(String(from?.durationMin ?? 60));
+  const [minChunkMin, setMinChunkMin] = useState(String(from?.minChunkMin ?? 30));
+  const [startDate, setStartDate] = useState(from?.startDate ?? "");
+  const [dueDate, setDueDate] = useState(from?.dueDate ?? "");
+  const [fixedAt, setFixedAt] = useState(from?.fixedAt ?? "");
+  const [blocks, setBlocks] = useState(from?.blocks ?? []);
+  const [notes, setNotes] = useState(from?.notes ?? "");
   // A task added while a tag is selected starts with that tag.
   const tags = useTagPicker(
     allTags(S),
-    task?.tags ?? (tagFilter ? [tagFilter] : [])
+    from?.tags ?? (tagFilter ? [tagFilter] : [])
   );
   const [busy, setBusy] = useState(false);
 
@@ -56,6 +67,7 @@ export function TaskSheet({ task, state: S }: { task: Task | null; state: State 
       notes,
       dueDate: dueDate || null,
       startDate: startDate || null,
+      fixedAt: fixedAt || null,
     };
     void submit(() =>
       task
@@ -66,7 +78,7 @@ export function TaskSheet({ task, state: S }: { task: Task | null; state: State 
 
   return (
     <form onSubmit={save}>
-      <h2>{isNew ? "New task" : "Edit task"}</h2>
+      <h2>{`${isNew ? "New" : "Edit"} ${fixedAt ? "event" : "task"}`}</h2>
       <label htmlFor="f-title">What needs doing</label>
       <input
         id="f-title"
@@ -81,10 +93,10 @@ export function TaskSheet({ task, state: S }: { task: Task | null; state: State 
         // without it, so the keyboard stays down until you tap a field.
         data-autofocus={isNew ? '' : undefined}
       />
-      <PriorityPicker id="l-pri" value={priority} onChange={setPriority} />
+      {!fixedAt && <PriorityPicker id="l-pri" value={priority} onChange={setPriority} />}
       <div className="row">
         <div>
-          <label htmlFor="f-dur">Total time</label>
+          <label htmlFor="f-dur">{fixedAt ? "Length" : "Total time"}</label>
           <div className="unit">
             <input
               id="f-dur"
@@ -101,50 +113,72 @@ export function TaskSheet({ task, state: S }: { task: Task | null; state: State 
             <span>min</span>
           </div>
         </div>
-        <div>
-          <label htmlFor="f-chunk">Smallest piece</label>
-          <div className="unit">
-            <input
-              id="f-chunk"
-              name="minChunkMin"
-              type="number"
-              inputMode="numeric"
-              min={5}
-              max={6000}
-              step={5}
-              value={minChunkMin}
-              onChange={(e) => setMinChunkMin(e.target.value)}
-              required
-            />
-            <span>min</span>
+        {!fixedAt && (
+          <div>
+            <label htmlFor="f-chunk">Smallest piece</label>
+            <div className="unit">
+              <input
+                id="f-chunk"
+                name="minChunkMin"
+                type="number"
+                inputMode="numeric"
+                min={5}
+                max={6000}
+                step={5}
+                value={minChunkMin}
+                onChange={(e) => setMinChunkMin(e.target.value)}
+                required
+              />
+              <span>min</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
-      <p className="hint">
-        The task can be split across open time, but never into pieces shorter
-        than the smallest piece. Set both the same to keep it in one sitting.
-      </p>
-      <label htmlFor="f-start">Start date</label>
-      <DateField
-        id="f-start"
-        name="startDate"
-        value={startDate}
-        onChange={setStartDate}
-      />
-      <p className="hint">
-        Optional. It isn&apos;t planned on any day before this one.
-      </p>
-      <label htmlFor="f-due">Deadline</label>
-      <DateField id="f-due" name="dueDate" value={dueDate} onChange={setDueDate} />
-      <p className="hint">
-        Optional. Done by the end of this day. If it&apos;s running out of
-        time, it&apos;s planned ahead of everything else, whatever its priority.
-      </p>
-      <BlockPicker
-        names={blockNames(S.hours)}
-        selected={blocks}
-        onChange={setBlocks}
-      />
+      {fixedAt ? (
+        <>
+          <label htmlFor="f-fixed">When</label>
+          <input
+            id="f-fixed"
+            name="fixedAt"
+            type="datetime-local"
+            value={fixedAt}
+            // Emptied by hand, it would quietly turn into a task.
+            onChange={(e) => e.target.value && setFixedAt(e.target.value)}
+            required
+          />
+          <button className="link" type="button" onClick={() => setFixedAt("")}>
+            No set time, plan it for me
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            The task can be split across open time, but never into pieces shorter
+            than the smallest piece. Set both the same to keep it in one sitting.
+          </p>
+          <label htmlFor="f-start">Start date</label>
+          <DateField
+            id="f-start"
+            name="startDate"
+            value={startDate}
+            onChange={setStartDate}
+          />
+          <p className="hint">
+            Optional. It isn&apos;t planned on any day before this one.
+          </p>
+          <label htmlFor="f-due">Deadline</label>
+          <DateField id="f-due" name="dueDate" value={dueDate} onChange={setDueDate} />
+          <p className="hint">
+            Optional. Done by the end of this day. If it&apos;s running out of
+            time, it&apos;s planned ahead of everything else, whatever its priority.
+          </p>
+          <BlockPicker
+            names={blockNames(S.hours)}
+            selected={blocks}
+            onChange={setBlocks}
+          />
+        </>
+      )}
       <TagPicker tags={tags} />
       <label htmlFor="f-notes">Notes</label>
       <textarea
@@ -156,9 +190,10 @@ export function TaskSheet({ task, state: S }: { task: Task | null; state: State 
       />
       <div className="foot">
         <button className="btn" type="submit" disabled={busy}>
-          {isNew ? "Add task" : "Save changes"}
+          {isNew ? `Add ${fixedAt ? "event" : "task"}` : "Save changes"}
         </button>
         {task &&
+          !fixedAt &&
           (task.status === "done" ? (
             <button
               className="btn ghost"

@@ -9,7 +9,7 @@ import SettingsService, { toSettings } from '../settings/service.js';
 import { toTaskDto } from '../tasks/types.js';
 import UsersService from '../users/service.js';
 import dbClient, { Db } from '../utils/prisma.js';
-import { BlockDto, State } from './types.js';
+import { State, toBlockDto } from './types.js';
 
 const DAY = 86_400_000;
 
@@ -97,13 +97,7 @@ class StateService {
         ...toHabitDto(h),
         progress: progress.get(h.id)!,
       })),
-      blocks: blocks.map((b): BlockDto => ({
-        id: b.id,
-        taskId: b.taskId,
-        start: b.start.getTime(),
-        end: b.end.getTime(),
-        status: b.status.toLowerCase() as BlockDto['status'],
-      })),
+      blocks: blocks.map(toBlockDto),
       hours: upgradeHours(row.hours as unknown as Hours),
       settings,
       plan,

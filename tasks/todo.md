@@ -1,3 +1,23 @@
+# One line in, scheduled: the new main screen
+
+Plan: `docs/plans/2026-12-24-feat-one-line-multi-calendar-plan.md`, step 1. Branch: `feat/one-line-multi-calendar`.
+
+- [x] 1. Backend: `tasks.fixed_at` (events), placed before the work and closed when they pass
+- [x] 2. Backend: `POST /plan/preview`, the real planner in a transaction that is rolled back
+- [x] 3. Web: `lib/parse.ts`, natural phrases to facts
+- [x] 4. Web: the line, the week, tasks by priority; the other pages in a menu
+- [x] 5. README, tests
+
+## Review
+
+- Run here: lint, build and unit tests for both; all backend integration tests against a local Postgres 16; the real web app and backend together in Chrome, at laptop and phone size.
+- The browser run caught what the tests did not: the line was emptied after the save came back, so fast typing into the next task was wiped. It is emptied at once now, and put back if the save fails.
+- Not verified here: Google Calendar with a real account, Safari and the iPhone home-screen app.
+- The Plan and Tasks tabs, the + button and `lib/plan.ts` are gone. `/tasks` leads to the main screen.
+- The week does not show the names of hours, or time kept free, as the Plan tab did. Both still apply; the Hours page shows them.
+
+---
+
 # Accounts with Google sign-in and an invite list
 
 Plan: `docs/plans/2026-11-30-feat-accounts-google-sign-in-plan.md`. Branch: `feat/accounts`.

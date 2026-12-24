@@ -11,7 +11,7 @@ import {
 import type { Habit, State } from "@/types/api";
 
 /**
- * A habit on the Habits tab, with this week's progress. Tapping it opens its
+ * A habit on the Habits page, with this week's progress. Tapping it opens its
  * sheet; the Log button beside it records time spent on it. A paused habit
  * has no Log button.
  */
