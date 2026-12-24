@@ -15,11 +15,19 @@ import {
   type SchedTask,
 } from '../scheduler/scheduler.js';
 import SettingsService, { toSettings } from '../settings/service.js';
+import { toBlockDto } from '../state/types.js';
+import TasksService from '../tasks/service.js';
+import { toTaskDto } from '../tasks/types.js';
 import UsersService from '../users/service.js';
 import { withUserLock } from '../utils/lock.js';
 import logger from '../utils/logger.js';
 import dbClient, { Db, toJson, withTx } from '../utils/prisma.js';
-import { EMPTY_PLAN, GRANULARITY_MIN, PlanInfo } from './types.js';
+import {
+  EMPTY_PLAN,
+  GRANULARITY_MIN,
+  PlanInfo,
+  type PlanPreview,
+} from './types.js';
 
 const MIN = 60_000;
 
@@ -30,6 +38,10 @@ export const startTime = (date: string, zone: string): number =>
 /** A due date means by the end of that day, in the user's time zone. */
 export const dueTime = (date: string, zone: string): number =>
   DateTime.fromISO(date, { zone }).plus({ days: 1 }).startOf('day').toMillis();
+
+/** When an event starts, in the user's time zone. */
+export const fixedTime = (at: string, zone: string): number =>
+  DateTime.fromISO(at, { zone }).toMillis();
 
 /** For a habit kept to certain days or a set time: where its occurrence may go. */
 function habitTimes(
@@ -131,6 +143,8 @@ class PlanService {
             userId,
             status: 'Planned',
             end: { lte: new Date(now - s.graceMin * MIN) },
+            // An event cannot be missed and planned again.
+            task: { fixedAt: null },
           },
         });
         const missedByTask = new Map<string, number>();
@@ -151,9 +165,18 @@ class PlanService {
         //    ones whose day or week has ended.
         await new HabitsService(tx).sync(userId, now, s);
 
+        // Events: one block each, at their own time. They are placed before
+        // the work, which then goes around them.
+        const events = await this.placeEvents(tx, userId, now, s.zone);
+
         // 3. Blocks already under way (or ended but still in grace) stay put.
         const pinned = await tx.block.findMany({
-          where: { userId, status: 'Planned', start: { lte: new Date(now) } },
+          where: {
+            userId,
+            status: 'Planned',
+            start: { lte: new Date(now) },
+            task: { fixedAt: null },
+          },
         });
         const pinnedMin = new Map<string, number>();
         for (const b of pinned) {
@@ -162,7 +185,7 @@ class PlanService {
 
         // 4. Plan everything that is left.
         const tasks = await tx.task.findMany({
-          where: { userId, status: 'Open' },
+          where: { userId, status: 'Open', fixedAt: null },
         });
         const habits = new Map(
           (await tx.habit.findMany({ where: { userId, deletedAt: null } })).map(
@@ -230,6 +253,7 @@ class PlanService {
         );
         const blocked: Interval[] = [
           ...busy,
+          ...events,
           ...pinned.map((b) => ({
             start: b.start.getTime(),
             end: gapEnd(b.end.getTime(), s.bufferMin * MIN, windows),
@@ -247,7 +271,12 @@ class PlanService {
 
         // 5. Save the difference, so unchanged blocks keep their calendar events.
         const future = await tx.block.findMany({
-          where: { userId, status: 'Planned', start: { gt: new Date(now) } },
+          where: {
+            userId,
+            status: 'Planned',
+            start: { gt: new Date(now) },
+            task: { fixedAt: null },
+          },
         });
         const key = (taskId: string, start: number, end: number) =>
           `${taskId}:${start}:${end}`;
@@ -278,7 +307,7 @@ class PlanService {
           urgent: result.urgent,
           late: result.late,
           lastMissed,
-          // What the Plan tab shows as busy: the calendar's time only, not
+          // What the main screen shows as busy: the calendar's time only, not
           // the blocks under way that were also planned around.
           busy: merged(
             busy
@@ -298,6 +327,101 @@ class PlanService {
       // Longer than Prisma's 5 second default: a first plan creates a lot of rows.
       { maxWait: 10_000, timeout: 60_000 }
     );
+  }
+
+  /**
+   * Put each event's block at its time, moving the one it has so that it keeps
+   * its calendar event. An event that is over is closed. Returns the time
+   * events still take up.
+   */
+  private async placeEvents(
+    tx: Db,
+    userId: string,
+    now: number,
+    zone: string
+  ): Promise<Interval[]> {
+    const events = await tx.task.findMany({
+      where: { userId, status: 'Open', fixedAt: { not: null } },
+      include: { plannedBlocks: { orderBy: { start: 'asc' } } },
+    });
+    const ahead: Interval[] = [];
+    for (const t of events) {
+      const from = fixedTime(t.fixedAt!, zone);
+      const to = from + t.durationMin * MIN;
+      const over = to <= now;
+      const at = { start: new Date(from), end: new Date(to) };
+      const status = over ? ('Done' as const) : ('Planned' as const);
+      // More than one is left over when a task that was split became an event.
+      const [block, ...extra] = t.plannedBlocks;
+      await removeBlocks(tx, userId, extra);
+      if (!block) {
+        await tx.block.create({
+          data: { userId, taskId: t.id, ...at, status },
+        });
+      } else if (block.start.getTime() !== from || block.end.getTime() !== to) {
+        await tx.block.update({
+          where: { id: block.id, userId },
+          data: { ...at, status, synced: false },
+        });
+      } else if (over) {
+        await tx.block.update({
+          where: { id: block.id, userId },
+          data: { status },
+        });
+      }
+      if (over) {
+        await tx.task.update({
+          where: { id: t.id, userId },
+          data: { status: 'Done', completedAt: at.end },
+        });
+      } else ahead.push({ start: from, end: to });
+    }
+    return ahead;
+  }
+
+  /**
+   * What the plan would be with this task added, or changed when `id` is
+   * given. The change and the planning step both really run, in a transaction
+   * that is always rolled back, so a preview can never disagree with the plan
+   * that follows. Busy time is what the last plan was built around: asking
+   * the calendar again would be too slow to do while someone types.
+   */
+  async preview(
+    userId: string,
+    body: unknown,
+    id?: string,
+    now = Date.now()
+  ): Promise<PlanPreview> {
+    const { busy } = await this.getInfo(userId);
+    let found: PlanPreview | undefined;
+    const undo = new Error('Preview only');
+    await withUserLock(userId, () =>
+      withTx(
+        this.db,
+        async (tx) => {
+          const tasks = new TasksService(tx);
+          const taskId = id ?? (await tasks.create(userId, body, now)).id;
+          if (id) await tasks.update(userId, id, body, now);
+          const plan = await new PlanService(tx).planNow(userId, now, busy);
+          const { zone } = await new SettingsService(tx).get(userId);
+          const today = DateTime.fromMillis(now, { zone }).startOf('day');
+          const blocks = await tx.block.findMany({
+            where: { userId, end: { gte: today.toJSDate() } },
+            orderBy: { start: 'asc' },
+          });
+          found = {
+            task: toTaskDto(await tasks.get(userId, taskId)),
+            blocks: blocks.map(toBlockDto),
+            plan,
+          };
+          throw undo;
+        },
+        { maxWait: 10_000, timeout: 60_000 }
+      )
+    ).catch((e) => {
+      if (e !== undo) throw e;
+    });
+    return found!;
   }
 
   private async replanOnce(

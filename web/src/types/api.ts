@@ -59,6 +59,8 @@ export interface Task {
   habitId: string | null;
   dueDate: string | null;
   startDate: string | null;
+  /** "YYYY-MM-DDTHH:MM" on your clock: an event, which stays at that time. */
+  fixedAt: string | null;
 }
 
 /** What a task's sheet sends. */
@@ -72,6 +74,8 @@ export interface TaskInput {
   notes: string;
   dueDate: string | null;
   startDate: string | null;
+  /** "YYYY-MM-DDTHH:MM" on your clock: an event, which stays at that time. */
+  fixedAt: string | null;
 }
 
 export type HabitKind = 'daily' | 'days' | 'hours';
@@ -128,6 +132,14 @@ export interface PlanInfo {
   lastMissed: { at: number; count: number } | null;
   /** The calendar's busy time the plan was built around, in time order. */
   busy: { start: number; end: number }[];
+}
+
+/** What the plan would be with a task added or changed. Nothing is saved. */
+export interface PlanPreview {
+  /** A new task has an id that will not be kept. */
+  task: Task;
+  blocks: Block[];
+  plan: PlanInfo;
 }
 
 export interface CalendarInfo {

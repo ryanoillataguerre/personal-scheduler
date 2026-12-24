@@ -4,7 +4,7 @@ import { when } from "@/lib/format";
 import type { BackupStatus, State } from "@/types/api";
 
 /**
- * The Backups card on the Settings tab. Backups are about the server and not
+ * The Backups card on the Settings page. Backups are about the server and not
  * about one person's plan, so the server only sends them to its owner, and
  * this is only drawn for them.
  */

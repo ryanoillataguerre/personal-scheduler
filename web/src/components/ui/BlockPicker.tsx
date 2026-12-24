@@ -4,7 +4,7 @@ import { useState } from "react";
 
 /**
  * Checkboxes for the named blocks of hours a task or habit may go in.
- * `names` are the names in use on the Hours tab.
+ * `names` are the names in use on the Hours page.
  */
 export function BlockPicker({
   names,
@@ -24,7 +24,7 @@ export function BlockPicker({
       <>
         <span className="label">When it can be done</span>
         <p className="hint" style={{ margin: 0 }}>
-          Any time in your hours. To limit it, name some blocks on the Hours tab
+          Any time in your hours. To limit it, name some blocks on the Hours page
           (focus, home, review) and pick them here.
         </p>
       </>

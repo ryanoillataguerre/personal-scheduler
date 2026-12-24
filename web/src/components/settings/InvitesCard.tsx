@@ -7,7 +7,7 @@ import { when } from "@/lib/format";
 import type { Invite, Member, State } from "@/types/api";
 
 /**
- * The People card on the Settings tab: who has an account, and which
+ * The People card on the Settings page: who has an account, and which
  * addresses may make one. Only the owner of the server sees it, and the
  * server refuses these calls from anyone else.
  */

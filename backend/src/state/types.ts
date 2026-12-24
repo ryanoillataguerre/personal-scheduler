@@ -1,3 +1,4 @@
+import type { Block } from '@prisma/client';
 import type { BackupStatus } from '../backups/service.js';
 import type { CalendarInfo } from '../google/service.js';
 import type { HabitDto, HabitProgress } from '../habits/types.js';
@@ -15,6 +16,14 @@ export interface BlockDto {
   end: number;
   status: 'planned' | 'done';
 }
+
+export const toBlockDto = (b: Block): BlockDto => ({
+  id: b.id,
+  taskId: b.taskId,
+  start: b.start.getTime(),
+  end: b.end.getTime(),
+  status: b.status.toLowerCase() as BlockDto['status'],
+});
 
 /**
  * Everything the app draws from, in one answer. GET /state returns it, and

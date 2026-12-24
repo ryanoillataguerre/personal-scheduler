@@ -36,7 +36,7 @@ export interface HabitInput {
   timeTo: string | null;
 }
 
-/** Progress, for the Habits tab. */
+/** Progress, for the Habits page. */
 export interface HabitProgress {
   /**
    * Minutes done and asked for in the current Monday-to-Sunday week. Done can

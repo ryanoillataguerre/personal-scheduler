@@ -36,6 +36,7 @@ const task = (o: Partial<Task> = {}): Task => ({
   habitId: null,
   dueDate: null,
   startDate: null,
+  fixedAt: null,
   ...o,
 });
 
@@ -121,7 +122,7 @@ describe('start dates', () => {
   });
 });
 
-describe('notices on the Plan tab', () => {
+describe('notices on the main screen', () => {
   const plan = (unscheduled: State['plan']['unscheduled'], late: string[] = []) => ({
     at: NOW,
     unscheduled,

@@ -13,7 +13,31 @@ Each task has:
 
 You set working hours per weekday, with one-off changes for single dates.
 
-The Hours tab opens with a picture of the current week: one column per day, each block of hours drawn at its time of day and colored by name, with a filled block meaning it is reserved. It reflects one-off days and updates as you edit, before you save. It is read-only; the lists below it are where you change things.
+The Hours page opens with a picture of the current week: one column per day, each block of hours drawn at its time of day and colored by name, with a filled block meaning it is reserved. It reflects one-off days and updates as you edit, before you save. It is read-only; the lists below it are where you change things.
+
+## The main screen
+
+The screen has three parts: the line at the top, the open tasks on the left (most important first) and the days ahead. Habits, Review, Hours and Settings are in the menu.
+
+Type what needs doing, with whatever you know about it, and press Enter. While you type, the week shows the plan with it already in, and the line says when it lands and what it moves. Nothing is saved until Enter. The length, deadline and priority it read appear as buttons you can change.
+
+| You type | It reads |
+| --- | --- |
+| `Quarterly report 4h by fri p1` | 4 hours, due Friday, critical |
+| `Dentist tomorrow at 4:15 for 2 hours` | An event, tomorrow 4:15 PM to 6:15 PM |
+| `Clean the garage any time between this Thursday to next Sunday` | Start date Thursday, deadline Sunday of next week |
+| `Call the bank after monday, high priority, half an hour` | Not before Tuesday, high, 30 minutes |
+| `Write tests 2h in one sitting in focus time #breakdown` | 2 hours, not split, only in hours named `focus`, tagged |
+
+- A clock time makes an **event**. It stays at that time and other work is planned around it. When it has passed it is closed; it is never missed or moved. Anything else is a **task**, which Dayloop places.
+- With no am or pm, 1 to 7 are taken as afternoon.
+- "Next Sunday" is the Sunday of next week. Weeks start on Monday. "Before Friday" means by the end of Thursday.
+- With nothing said, a task is 1 hour, high priority, and has no deadline. A task of an hour or less is kept in one piece; a longer one may be split into pieces of 30 minutes or more. **More** opens the full form, with the smallest piece, notes and tags.
+- A bare day, time or length counts only at the start or the end of the line, so "Read Friday report" stays a title.
+
+Click a task to change it on the same line, and `/` puts the cursor there from anywhere. Click a block in the week to mark it.
+
+The preview is the real planner, run on your real data and then undone (`POST /plan/preview`), so it cannot disagree with the plan you get.
 
 ## Named blocks
 
@@ -33,13 +57,13 @@ Names are yours to choose. They can describe a place, a kind of attention or a t
 
 Tasks and habits can carry any number of tags, such as `job hunt` or `breakdown`. Add them when you create something or later from its sheet: tick tags you have used before, or type a new one and press Enter. A habit's tags show on its planned blocks too.
 
-The Tasks and Habits tabs get a row of tag buttons once any tag exists; tap one to see only the work with that tag. A new task or habit added while a tag is selected starts with that tag.
+The task list and the Habits page get a row of tag buttons once any tag exists; tap one to see only the work with that tag. A new task or habit added while a tag is selected starts with that tag.
 
 Tags are for organizing and filtering only. They have no effect on what is planned or when. They are lower-cased, so `Job hunt` and `job hunt` are the same tag, and they appear in the description of the calendar event.
 
 ## Start dates
 
-A task with a start date is not planned on any day before it. Until then it sits in the Tasks tab marked "Starts" with the date, and takes no room on the plan. Once the day arrives it is planned by priority like anything else. A start date further out than the planning period simply waits; it is not reported as having no room. The start date cannot be after the deadline.
+A task with a start date is not planned on any day before it. Until then it sits in the task list marked "Starts" with the date, and takes no room on the plan. Once the day arrives it is planned by priority like anything else. A start date further out than the planning period simply waits; it is not reported as having no room. The start date cannot be after the deadline.
 
 Every date field has a Clear button, and times are chosen from menus in 15-minute steps with a "No set time" choice where a time is optional, because phone browsers give no dependable way to empty their built-in date and time fields.
 
@@ -49,7 +73,7 @@ Priority decides the order until a deadline is at risk. Dayloop first plans by p
 
 "In time" means the deadline minus a cushion, 24 hours by default (Settings, "Finish deadline work early by"). The cushion leaves room for a missed block; set it to 0 to plan right up to the deadline.
 
-A task that cannot be finished by its deadline even at the front is still planned first, and the Plan and Tasks tabs say it won't be finished in time. An overdue task stays at the front until it is done. A deadline further away than the planning period (14 days by default) has no effect yet.
+A task that cannot be finished by its deadline even at the front is still planned first, and the task list says it won't be finished in time. An overdue task stays at the front until it is done. A deadline further away than the planning period (14 days by default) has no effect yet.
 
 ## Habits
 
@@ -93,9 +117,9 @@ In the app, a block under way offers **Done**, **Did part** and **Not now**.
 
 ## Review
 
-The **Review** link at the top of the Plan tab opens a look back, for the end of the day and the end of the week. It changes nothing; it only adds up what is already recorded.
+**Review** in the menu opens a look back, for the end of the day and the end of the week. It changes nothing; it only adds up what is already recorded.
 
-- **Today:** time marked done, by task or habit and by tag. Blocks that ended without being marked link back to the Plan. Blocks that came off the plan, missed or put off, are listed with **I did it**, which opens the Log sheet for that task or habit.
+- **Today:** time marked done, by task or habit and by tag. Blocks that ended without being marked link back to the main screen. Blocks that came off the plan, missed or put off, are listed with **I did it**, which opens the Log sheet for that task or habit.
 - **Tomorrow:** what is planned, and what the plan found no room for.
 - **Habits by week:** one bar for each of the last six weeks, filled by how much of the goal was done.
 - **Weeks:** time done, tasks finished, and blocks missed or put off.
@@ -184,7 +208,7 @@ Earlier versions kept everything in one SQLite file, `data/dayloop.db`. A one-ti
 
    It prints how many rows it read and wrote for each table. A dry run does the whole import, checks it and undoes it.
 5. Run it for real, with the same command without `--dry-run`.
-6. Open the app. Check the counts the import printed against the Tasks and Habits tabs, and check that Settings still shows Google as connected. The plan is rebuilt within 5 minutes, or at once with **Replan now**.
+6. Open the app. Check the counts the import printed against the task list and the Habits page, and check that Settings still shows Google as connected. The plan is rebuilt within 5 minutes, or at once with **Replan now**.
 7. Leave the old `data/` folder where it is for a few weeks.
 
 The import reads a copy of the file and never writes to the original. It refuses to run if you already have data in the new version; `--force` replaces that data. If the counts written do not match the counts read, or a block would end up on a different task, it keeps nothing and says so.
@@ -321,7 +345,7 @@ The repository holds two apps, each with its own `package.json` and lockfile. Th
 | `web/` | Next.js 16 and React 19. The app, and the `/api/*` route that passes calls on to the backend. |
 | `web/src/app/` | The pages, in two groups: `(app)` for the tabs, behind sign-in, and `(auth)` for the signed-out pages. Also the stylesheet and the route handlers. |
 | `web/src/proxy.ts` | Sends signed-out page requests to `/signin` (Next 16's name for middleware) |
-| `web/src/components/` | The pieces of each tab, and the shared ones in `ui/` |
+| `web/src/components/` | The pieces of each screen, and the shared ones in `ui/` |
 | `web/src/lib/` | The API client, and the pure helpers (formatting, the week chart's layout, wording) |
 
 ```sh

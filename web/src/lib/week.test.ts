@@ -1,0 +1,87 @@
+import { describe, expect, test } from 'vitest';
+import type { Block, State, Task } from '@/types/api';
+import { hourSpan, openTasks, planDays, waitingNow } from './week';
+
+const LA = 'America/Los_Angeles';
+const at = (iso: string) => Date.parse(`${iso}:00-08:00`);
+const NOW = at('2026-12-24T10:00'); // a Thursday
+const nine = [{ start: '09:00', end: '17:00' }];
+
+const task = (id: string, over: Partial<Task> = {}): Task => ({
+  id, title: id, priority: 2, durationMin: 60, doneMin: 0, minChunkMin: 30,
+  blocks: [], tags: [], notes: '', status: 'open', missedCount: 0, createdAt: 0,
+  completedAt: null, habitId: null, dueDate: null, startDate: null, fixedAt: null,
+  ...over,
+});
+const block = (taskId: string, start: string, end: string, status: Block['status'] = 'planned'): Block => ({
+  id: `${taskId}@${start}`, taskId, start: at(start), end: at(end), status,
+});
+const state = (tasks: Task[], blocks: Block[], busy: [string, string][] = []) =>
+  ({
+    now: NOW,
+    tasks,
+    blocks,
+    settings: { zone: LA, horizonDays: 7 },
+    hours: { weekly: { 1: nine, 2: nine, 3: nine, 4: nine, 5: nine, 6: [], 7: [] }, overrides: {} },
+    plan: { busy: busy.map(([s, e]) => ({ start: at(s), end: at(e) })) },
+  }) as unknown as State;
+
+describe('planDays', () => {
+  test('starts today and leaves out an empty weekend', () => {
+    expect(planDays(state([], [])).map((d) => d.date)).toEqual([
+      '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30',
+    ]);
+  });
+  test('shows a weekend day that has something on it', () => {
+    const S = state([task('a')], [block('a', '2026-12-26T09:00', '2026-12-26T10:00')]);
+    expect(planDays(S).map((d) => d.date)).toContain('2026-12-26');
+  });
+  test('puts what overlaps side by side and nothing else', () => {
+    const S = state(
+      [task('a'), task('b'), task('c')],
+      [
+        block('a', '2026-12-24T11:00', '2026-12-24T12:00'),
+        block('b', '2026-12-24T11:30', '2026-12-24T12:30'),
+        block('c', '2026-12-24T12:30', '2026-12-24T13:00'),
+      ]
+    );
+    expect(planDays(S)[0].items.map((i) => [i.block!.taskId, i.lane, i.lanes])).toEqual([
+      ['a', 0, 2], ['b', 1, 2], ['c', 0, 1],
+    ]);
+  });
+  test('splits busy time that runs past midnight across its days', () => {
+    const S = state([], [], [['2026-12-24T22:00', '2026-12-25T02:00']]);
+    const days = planDays(S);
+    expect(days[0].items.map((i) => [i.a, i.b])).toEqual([[1320, 1440]]);
+    expect(days[1].items.map((i) => [i.a, i.b])).toEqual([[0, 120]]);
+  });
+});
+
+test('hourSpan fits the hours in use, and an all-day event does not stretch it', () => {
+  const S = state([], [], [['2026-12-24T00:00', '2026-12-25T00:00']]);
+  expect(hourSpan(planDays(S), null)).toEqual([8, 18]);
+  expect(hourSpan(planDays(S), 60)).toEqual([0, 18]);
+});
+
+test('openTasks goes by priority, then by what comes next', () => {
+  const S = state(
+    [task('low', { priority: 4 }), task('later'), task('sooner'), task('top', { priority: 1 }),
+     task('event', { fixedAt: '2026-12-24T12:00', priority: 1 }), task('habit', { habitId: 'h' }),
+     task('done', { status: 'done' })],
+    [block('sooner', '2026-12-24T11:00', '2026-12-24T12:00'), block('later', '2026-12-25T11:00', '2026-12-25T12:00')]
+  );
+  expect(openTasks(S).map((t) => t.task.id)).toEqual(['top', 'sooner', 'later', 'low']);
+});
+
+test('waitingNow has what is under way or unmarked, and never an event', () => {
+  const S = state(
+    [task('past'), task('now'), task('next'), task('event', { fixedAt: '2026-12-24T09:30' })],
+    [
+      block('past', '2026-12-24T09:00', '2026-12-24T09:50'),
+      block('event', '2026-12-24T09:30', '2026-12-24T10:30'),
+      block('now', '2026-12-24T09:50', '2026-12-24T10:30'),
+      block('next', '2026-12-24T10:30', '2026-12-24T11:00'),
+    ]
+  );
+  expect(waitingNow(S).map((w) => w.task.id)).toEqual(['past', 'now']);
+});

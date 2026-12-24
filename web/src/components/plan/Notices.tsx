@@ -5,8 +5,8 @@ import { lateNotice } from "@/lib/wording";
 import type { State } from "@/types/api";
 
 /**
- * The yellow notices at the top of the Plan tab: what needs your attention.
- * Work that found no room is flagged on its own row, on the Tasks and Habits tabs.
+ * The notices above the task list: what needs your attention. Work that found
+ * no room is flagged on its own row, in the task list and on the Habits page.
  */
 export function Notices({ state: S }: { state: State }) {
   const late = lateNotice(S);

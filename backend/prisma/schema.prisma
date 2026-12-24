@@ -151,6 +151,9 @@ model Task {
   dueDate       String?    @map("due_date")
   // "YYYY-MM-DD": the first day the task may be planned on.
   startDate     String?    @map("start_date")
+  // "YYYY-MM-DDTHH:MM" on the user's clock: an event. It has one block, at
+  // exactly this time, and everything else is planned around it.
+  fixedAt       String?    @map("fixed_at")
   // Set when a block is skipped: do not plan the task before then.
   notBefore     DateTime?  @map("not_before")
   // Set on occurrences of a habit: which habit, and the day or week they belong to.

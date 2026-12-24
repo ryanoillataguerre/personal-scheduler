@@ -1,4 +1,4 @@
-// Marking a block on the Plan tab: what to ask before Done, and where a block
+// Marking a block on the main screen: what to ask before Done, and where a block
 // that is put off can go.
 
 import { dayKey, weekdayOf } from '@/lib/format';

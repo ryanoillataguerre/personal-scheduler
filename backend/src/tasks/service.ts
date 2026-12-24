@@ -32,6 +32,7 @@ class TasksService {
         notes: t.notes,
         dueDate: t.dueDate,
         startDate: t.startDate,
+        fixedAt: t.fixedAt,
         createdAt: new Date(now),
       },
     });
@@ -63,6 +64,7 @@ class TasksService {
           notes: t.notes,
           dueDate: t.dueDate,
           startDate: t.startDate,
+          fixedAt: t.fixedAt,
         },
       });
       await markTaskUnsynced(tx, userId, id);
@@ -138,7 +140,7 @@ class TasksService {
 
   /**
    * Record work done away from the plan: a done block that ends now, credited
-   * to the task. The block puts the work on the Plan tab and the calendar, and
+   * to the task. The block puts the work on the main screen and the calendar, and
    * counts toward a daily limit.
    */
   async record(

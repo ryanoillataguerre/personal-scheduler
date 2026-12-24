@@ -19,6 +19,7 @@ test('a new task gets sensible defaults and tidy lists', () => {
     notes: '',
     dueDate: null,
     startDate: null,
+    fixedAt: null,
   });
 });
 
@@ -68,5 +69,23 @@ test('logged time is a whole number of minutes, up to a day', () => {
       () => parseLogMinutes(body),
       /Minutes must be a whole number/
     );
+  }
+});
+
+test('a set time makes an event: whole, and with no deadline', () => {
+  const t = parseTask({
+    title: 'Dentist',
+    durationMin: 120,
+    minChunkMin: 30,
+    dueDate: '2026-12-01',
+    startDate: '2026-12-09',
+    fixedAt: '2026-12-07T16:15',
+  });
+  assert.equal(t.fixedAt, '2026-12-07T16:15');
+  assert.equal(t.minChunkMin, 120);
+  assert.equal(t.dueDate, null);
+  assert.equal(t.startDate, null);
+  for (const fixedAt of ['tomorrow', '2026-12-07', '2026-02-31T10:00']) {
+    assert.throws(() => parseTask({ title: 'x', durationMin: 30, fixedAt }));
   }
 });

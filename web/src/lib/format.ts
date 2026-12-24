@@ -97,7 +97,7 @@ export const when = (
   return `${day} ${clockTime(ms, zone, locale)}`;
 };
 
-/** The heading of the Plan tab: "Monday, December 7". */
+/** The heading of the main screen: "Monday, December 7". */
 export const longDay = (ms: number, zone: string, locale?: string): string =>
   new Intl.DateTimeFormat(locale, {
     timeZone: zone,

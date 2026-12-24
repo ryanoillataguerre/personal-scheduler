@@ -35,7 +35,7 @@ const savedCalendars = (S: State): string[] =>
     )
     .map((c) => (c.primary ? "primary" : c.id));
 
-/** The Settings tab. */
+/** The Settings page. */
 export default function SettingsPage() {
   const { state: S, act } = useAppState();
   // Only what has been edited is kept here. Everything else shows the saved

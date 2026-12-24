@@ -113,7 +113,7 @@ export default function ReviewPage() {
             <p className="card">
               {`${plural(waiting.length, "block")} ended without being marked. `}
               <Link className="textlink" href="/">
-                Mark on the Plan
+                Mark them on the main screen
               </Link>
             </p>
           )}

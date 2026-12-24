@@ -14,7 +14,7 @@ import {
 
 const DAY_MS = 86_400_000;
 
-/** Names given to blocks of hours on the Hours tab. */
+/** Names given to blocks of hours on the Hours page. */
 export const blockNames = (hours: Hours): string[] =>
   [
     ...new Set(

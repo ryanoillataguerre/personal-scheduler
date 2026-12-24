@@ -55,6 +55,18 @@ export function parseTask(
     }
     return v;
   };
+  const rawFixed =
+    body.fixedAt === undefined ? existing?.fixedAt : body.fixedAt;
+  const fixedAt = rawFixed ? String(rawFixed) : null;
+  if (
+    fixedAt &&
+    !(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(fixedAt) &&
+      DateTime.fromISO(fixedAt).isValid
+    )
+  ) {
+    bad('The time must be a date and time like 2026-12-04T15:30.');
+  }
   const dueDate = date(
     body.dueDate === undefined ? existing?.dueDate : body.dueDate,
     'deadline'
@@ -63,7 +75,7 @@ export function parseTask(
     body.startDate === undefined ? existing?.startDate : body.startDate,
     'start date'
   );
-  if (dueDate && startDate && startDate > dueDate) {
+  if (!fixedAt && dueDate && startDate && startDate > dueDate) {
     bad('The start date is after the deadline.');
   }
   const tags = normTags(body.tags === undefined ? existing?.tags : body.tags);
@@ -71,11 +83,13 @@ export function parseTask(
     title,
     priority,
     durationMin,
-    minChunkMin: Math.min(minChunk, durationMin),
+    // An event is never split, and its time leaves nothing for a deadline to say.
+    minChunkMin: fixedAt ? durationMin : Math.min(minChunk, durationMin),
     blocks,
     tags,
     notes,
-    dueDate,
-    startDate,
+    dueDate: fixedAt ? null : dueDate,
+    startDate: fixedAt ? null : startDate,
+    fixedAt,
   };
 }
