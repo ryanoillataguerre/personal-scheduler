@@ -1,5 +1,6 @@
 import type { Block } from '@prisma/client';
 import type { BackupStatus } from '../backups/service.js';
+import type { CalendarAccountDto, EventDto } from '../calendars/types.js';
 import type { CalendarInfo } from '../google/service.js';
 import type { HabitDto, HabitProgress } from '../habits/types.js';
 import type { Hours } from '../hours/hours.js';
@@ -52,10 +53,16 @@ export interface State {
     configured: boolean;
     /** This user's calendar is connected. */
     connected: boolean;
+    /** The account signed in with is also in `accounts`, so its calendars are there. */
+    linked: boolean;
     error: string | null;
     calendars: CalendarInfo[];
     redirectUri: string;
   };
+  /** The calendar accounts whose events are read. */
+  accounts: CalendarAccountDto[];
+  /** What is on those calendars, from today to the end of the plan. */
+  events: EventDto[];
   /** What this server can help with when adding a task. */
   helpers: {
     /** A recording can be turned into text: POST /voice. */

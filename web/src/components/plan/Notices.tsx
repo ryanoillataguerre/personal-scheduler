@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { when } from "@/lib/format";
 import { lateNotice } from "@/lib/wording";
 import type { State } from "@/types/api";
 
@@ -22,6 +23,14 @@ export function Notices({ state: S }: { state: State }) {
           </p>
         )
       )}
+      {S.accounts
+        .filter((a) => a.error)
+        .map((a) => (
+          <p className="notice" key={a.id}>
+            {`${a.address}: ${a.error} Its events are as last read${a.readAt ? `, ${when(a.readAt, S.now, S.settings.zone)}` : ""}. `}
+            <Link href="/settings">See Settings.</Link>
+          </p>
+        ))}
       {late && <p className="notice">{late}</p>}
     </>
   );

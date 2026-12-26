@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { Block, State, Task } from '@/types/api';
-import { hourSpan, openTasks, planDays, waitingNow } from './week';
+import type { Block, CalendarEvent, State, Task } from '@/types/api';
+import { hourSpan, openTasks, planDays, unexplained, waitingNow } from './week';
 
 const LA = 'America/Los_Angeles';
 const at = (iso: string) => Date.parse(`${iso}:00-08:00`);
@@ -16,8 +16,9 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
 const block = (taskId: string, start: string, end: string, status: Block['status'] = 'planned'): Block => ({
   id: `${taskId}@${start}`, taskId, start: at(start), end: at(end), status,
 });
-const state = (tasks: Task[], blocks: Block[], busy: [string, string][] = []) =>
+const state = (tasks: Task[], blocks: Block[], busy: [string, string][] = [], events: CalendarEvent[] = []) =>
   ({
+    events,
     now: NOW,
     tasks,
     blocks,
@@ -84,4 +85,37 @@ test('waitingNow has what is under way or unmarked, and never an event', () => {
     ]
   );
   expect(waitingNow(S).map((w) => w.task.id)).toEqual(['past', 'now']);
+});
+
+const event = (title: string, start: string, end: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({
+  id: title, calendarId: 'c', title, start: at(start), end: at(end), allDay: false, blocks: true, ...over,
+});
+
+describe('events from the calendars', () => {
+  test('are drawn by name in place of plain busy time', () => {
+    const S = state([], [], [['2026-12-24T13:00', '2026-12-24T15:00']], [
+      event('Dentist', '2026-12-24T13:00', '2026-12-24T14:00'),
+    ]);
+    expect(planDays(S)[0].items.map((i) => [i.event?.title ?? 'busy', i.a, i.b])).toEqual([
+      ['Dentist', 780, 840], ['busy', 840, 900],
+    ]);
+  });
+  test('go above the hours when they last all day, and bring a weekend in when they do not', () => {
+    const S = state([], [], [], [
+      event('Holiday', '2026-12-24T00:00', '2026-12-27T00:00', { allDay: true, blocks: false }),
+      event('Brunch', '2026-12-27T11:00', '2026-12-27T12:00'),
+    ]);
+    const days = planDays(S);
+    expect(days[0].allDay.map((e) => e.title)).toEqual(['Holiday']);
+    expect(days[0].items).toEqual([]);
+    expect(days.map((d) => d.date)).toContain('2026-12-27');
+    expect(days.map((d) => d.date)).not.toContain('2026-12-26');
+  });
+  test('only account for time they block', () => {
+    const busy = [{ start: 0, end: 10 }];
+    expect(unexplained(busy, [{ start: 2, end: 4, blocks: false }])).toEqual(busy);
+    expect(unexplained(busy, [{ start: 2, end: 4, blocks: true }, { start: 9, end: 20, blocks: true }])).toEqual([
+      { start: 0, end: 2 }, { start: 4, end: 9 },
+    ]);
+  });
 });

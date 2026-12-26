@@ -64,6 +64,10 @@ export function WeekGrid({ state }: { state: State }) {
   const tall = (a: number, b: number) =>
     `${((Math.min(b, hi * 60) - Math.max(a, lo * 60)) / ((hi - lo) * 60)) * 100}%`;
 
+  const calendars = new Map(
+    S.accounts.flatMap((a) => a.calendars.map((c) => [c.id, c] as const))
+  );
+
   const title =
     days.length > 1
       ? `${shortDate(days[0].date)} to ${shortDate(days.at(-1)!.date)}`
@@ -80,6 +84,22 @@ export function WeekGrid({ state }: { state: State }) {
     } as CSSProperties;
     const time = `${clockText(hhmm(i.a))} to ${i.b >= 1440 ? "midnight" : clockText(hhmm(i.b))}`;
     const short = i.b - i.a < ONE_LINE;
+    if (i.event) {
+      const { event } = i;
+      const from = calendars.get(event.calendarId);
+      return (
+        <div key={i.key} className="slot" style={style}>
+          <div
+            className={`piece outside ${event.blocks ? "" : "free"} ${short ? "short" : ""}`}
+            style={from?.color ? ({ "--cal": from.color } as CSSProperties) : undefined}
+            title={`${event.title}, ${time}${from ? `, ${from.name}` : ""}`}
+          >
+            <b>{event.title}</b>
+            {!short && <span>{clockText(hhmm(i.a))}</span>}
+          </div>
+        </div>
+      );
+    }
     if (!i.block || !i.task) {
       return (
         <div key={i.key} className="slot" style={style}>
@@ -152,6 +172,18 @@ export function WeekGrid({ state }: { state: State }) {
           return (
             <h3 key={d.date} className={d.date === today ? "today" : ""}>
               {name} <span>{Number(d.date.slice(8))}</span>
+              {d.allDay.map((e) => {
+                const color = calendars.get(e.calendarId)?.color;
+                return (
+                  <small
+                    key={e.id}
+                    title={`${e.title}, all day`}
+                    style={color ? ({ "--cal": color } as CSSProperties) : undefined}
+                  >
+                    {e.title}
+                  </small>
+                );
+              })}
             </h3>
           );
         })}

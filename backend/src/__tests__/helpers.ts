@@ -7,6 +7,7 @@ import { DateTime } from 'luxon';
 import AuthService from '../auth/service.js';
 import {
   CALENDAR_SCOPES,
+  LINK_SCOPES,
   type GoogleOAuth,
   type GoogleSignIn,
 } from '../google/oauth.js';
@@ -110,6 +111,8 @@ export class FakeGoogle implements GoogleOAuth {
       calendar?: boolean;
       /** Whether Google sends a refresh token, as it does on first consent. */
       refresh?: boolean;
+      /** Whether they allowed events to be read, when linking an account. */
+      events?: boolean;
     }
   ): void {
     const calendar = p.calendar ?? true;
@@ -123,17 +126,25 @@ export class FakeGoogle implements GoogleOAuth {
       tokens: {
         access_token: `access-${code}`,
         id_token: `id-${code}`,
-        scope: ['openid', 'email', ...(calendar ? CALENDAR_SCOPES : [])].join(
-          ' '
-        ),
+        scope: [
+          'openid',
+          'email',
+          ...(calendar ? CALENDAR_SCOPES : []),
+          ...(p.events ? LINK_SCOPES : []),
+        ].join(' '),
         ...((p.refresh ?? true) ? { refresh_token: `refresh-${code}` } : {}),
       },
       calendarGranted: calendar,
+      eventsGranted: p.events ?? false,
     });
   }
 
   authUrl(state: string, consent: boolean): string {
     return `https://accounts.google.test/auth?state=${state}&consent=${consent}`;
+  }
+
+  linkUrl(state: string): string {
+    return `https://accounts.google.test/link?state=${state}`;
   }
 
   async exchange(code: string): Promise<GoogleSignIn> {

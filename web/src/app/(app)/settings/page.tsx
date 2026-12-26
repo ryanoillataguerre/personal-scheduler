@@ -4,6 +4,7 @@ import { useState, FormEvent } from "react";
 import { AccountCard } from "@/components/settings/AccountCard";
 import { BackupsCard } from "@/components/settings/BackupsCard";
 import { InvitesCard } from "@/components/settings/InvitesCard";
+import { CalendarsCard } from "@/components/settings/CalendarsCard";
 import { GoogleCard } from "@/components/settings/GoogleCard";
 import {
   PlanningCard,
@@ -84,6 +85,7 @@ export default function SettingsPage() {
       <p className="sub">
         {`Last planned ${S.plan.at ? when(S.plan.at, S.now, S.settings.zone) : "never"}.`}
       </p>
+      <CalendarsCard state={S} />
       <form id="settings" onSubmit={save}>
         <GoogleCard
           state={S}

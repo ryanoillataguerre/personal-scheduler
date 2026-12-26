@@ -56,6 +56,7 @@ model User {
   plannedBlocks       Block[]
   pendingEventDeletes PendingEventDelete[]
   blockOutcomes       BlockOutcome[]
+  calendarAccounts    CalendarAccount[]
 
   @@map("users")
 }
@@ -275,4 +276,81 @@ model PendingEventDelete {
 
   @@unique([userId, eventId])
   @@map("pending_event_deletes")
+}
+
+enum CalendarProvider {
+  Google
+  Icloud
+}
+
+enum CalendarUse {
+  // Its events are shown, and nothing is planned over the ones that are busy.
+  Blocks
+  // Its events are shown and take up no time.
+  Shown
+  Off
+}
+
+// A calendar account whose events Dayloop reads. A user has any number of
+// them. It is separate from GoogleAccount, which is the one signed in with,
+// where Dayloop keeps the calendar it writes its own blocks to.
+model CalendarAccount {
+  id         String           @id @default(uuid())
+  userId     String           @map("user_id")
+  provider   CalendarProvider
+  // Google's permanent id for the account, or the Apple Account's address.
+  externalId String           @map("external_id")
+  address    String
+  // The sign-in, encrypted: see utils/secrets.ts.
+  secret     String
+  // What went wrong the last time it was read. Null when it worked.
+  error      String?
+  // When it was last read in full.
+  readAt     DateTime?        @map("read_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  calendars Calendar[]
+
+  @@unique([userId, provider, externalId])
+  @@map("calendar_accounts")
+}
+
+model Calendar {
+  id         String      @id @default(uuid())
+  accountId  String      @map("account_id")
+  // The provider's id for it. For iCloud, its address.
+  externalId String      @map("external_id")
+  name       String
+  // "#rrggbb", as it is at the provider.
+  color      String?
+  use        CalendarUse @default(Blocks)
+  // When its events were last read. Null until the first time.
+  readAt     DateTime?   @map("read_at")
+
+  account CalendarAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  events  CalendarEvent[]
+
+  @@unique([accountId, externalId])
+  @@map("calendars")
+}
+
+// A copy of an event on someone's calendar, one row for each time a repeating
+// one happens. Written by reading the calendar and by nothing else.
+model CalendarEvent {
+  id         String   @id @default(uuid())
+  calendarId String   @map("calendar_id")
+  // The same on every calendar the event is on, and for every repeat.
+  uid        String
+  title      String
+  start      DateTime
+  end        DateTime
+  allDay     Boolean  @default(false) @map("all_day")
+  // False for events marked as free.
+  busy       Boolean  @default(true)
+
+  calendar Calendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+
+  @@index([calendarId, start])
+  @@map("calendar_events")
 }

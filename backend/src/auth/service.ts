@@ -48,6 +48,12 @@ class AuthService {
     return { url: this.google.authUrl(state, consent), state };
   }
 
+  /** Begin linking another Google account to the one signed in. */
+  startLink(): { url: string; state: string } {
+    const state = crypto.randomBytes(16).toString('hex');
+    return { url: this.google.linkUrl(state), state };
+  }
+
   /**
    * Finish a sign-in with the code Google sent back. Finds the account or
    * creates it, keeps the calendar tokens, and opens a session.

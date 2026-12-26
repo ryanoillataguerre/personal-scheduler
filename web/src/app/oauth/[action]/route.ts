@@ -27,6 +27,9 @@ import {
 //   /oauth/start?connect=1   from "Connect" in Settings: turn the calendar
 //                            back on, and have Google show its consent screen
 //   /oauth/start?consent=1   have Google show its consent screen
+//   /oauth/start?link=1      from "Add a Google account" in Settings: read
+//                            that account's calendars. Who is signed in
+//                            stays as it is.
 
 type Context = { params: Promise<{ action: string }> };
 
@@ -51,7 +54,52 @@ const reason = (error: unknown): string => {
   return 'failed';
 };
 
+/** Begin adding a Google account. Only for someone who is signed in. */
+async function startLink(request: NextRequest) {
+  try {
+    const begun = await serverRequest<{ url: string; state: string }>({
+      path: '/calendars/google/start',
+      headers: callerHeaders(request),
+    });
+    const response = go(begun.url);
+    setOAuthFlow(response, {
+      state: begun.state,
+      connect: false,
+      consent: true,
+      link: true,
+    });
+    return response;
+  } catch (error) {
+    const signedOut = error instanceof ServerAPIError && error.statusCode === 401;
+    return go(signedOut ? '/signin' : '/settings?link=failed');
+  }
+}
+
+/** Finish adding one. The session cookie is left alone. */
+async function finishLink(request: NextRequest, code: string) {
+  let to = '/settings?link=done';
+  try {
+    await serverRequest({
+      method: 'POST',
+      path: '/calendars/google',
+      body: JSON.stringify({ code }),
+      headers: {
+        'Content-Type': 'application/json',
+        // As in callback: the state check has shown this began here.
+        'X-Dayloop': '1',
+        ...callerHeaders(request),
+      },
+    });
+  } catch {
+    to = '/settings?link=failed';
+  }
+  const response = go(to);
+  clearOAuthFlow(response);
+  return response;
+}
+
 async function start(request: NextRequest) {
+  if (request.nextUrl.searchParams.get('link') === '1') return startLink(request);
   const connect = request.nextUrl.searchParams.get('connect') === '1';
   const consent =
     connect || request.nextUrl.searchParams.get('consent') === '1';
@@ -75,7 +123,13 @@ async function callback(request: NextRequest) {
   const flow = readOAuthFlow(request.cookies);
   /** Give up: back to where the person started, with the flow forgotten. */
   const stop = (error: string) => {
-    const response = go(flow?.connect ? '/settings' : `/signin?error=${error}`);
+    const response = go(
+      flow?.link
+        ? '/settings?link=failed'
+        : flow?.connect
+          ? '/settings'
+          : `/signin?error=${error}`
+    );
     clearOAuthFlow(response);
     return response;
   };
@@ -87,6 +141,7 @@ async function callback(request: NextRequest) {
   if (!flow || !code || !state || !sameText(state, flow.state)) {
     return stop('expired');
   }
+  if (flow.link) return finishLink(request, code);
 
   let signedIn: { token: string; reconsent: boolean };
   try {

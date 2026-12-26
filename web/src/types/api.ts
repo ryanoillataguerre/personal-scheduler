@@ -160,6 +160,32 @@ export interface CalendarInfo {
   primary: boolean;
 }
 
+/** Whether nothing is planned over a calendar's events, they are only shown, or neither. */
+export type CalendarUse = 'blocks' | 'shown' | 'off';
+
+/** An account whose calendars are read. */
+export interface CalendarAccount {
+  id: string;
+  provider: 'google' | 'icloud';
+  address: string;
+  /** Why the last reading failed. Its events are then as last read. */
+  error: string | null;
+  readAt: number | null;
+  calendars: { id: string; name: string; color: string | null; use: CalendarUse }[];
+}
+
+/** Something on one of those calendars. */
+export interface CalendarEvent {
+  id: string;
+  calendarId: string;
+  title: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+  /** Nothing is planned over it. */
+  blocks: boolean;
+}
+
 export interface BackupStatus {
   last: { file: string; at: number; bytes: number } | null;
   keep: number;
@@ -186,10 +212,15 @@ export interface State {
   google: {
     configured: boolean;
     connected: boolean;
+    /** Its calendars are in `accounts`, and `calendars` is empty. */
+    linked: boolean;
     error: string | null;
     calendars: CalendarInfo[];
     redirectUri: string;
   };
+  accounts: CalendarAccount[];
+  /** From today to the end of the plan, in time order. */
+  events: CalendarEvent[];
   /** What the server can help with when adding a task. */
   helpers: { voice: boolean; reader: boolean };
   /** Null unless you are the owner of the server. */

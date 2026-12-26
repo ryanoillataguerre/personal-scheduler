@@ -1,7 +1,7 @@
 // The week on the main screen: which days to show, and where each thing on
 // them goes. Pure functions of the state, so they can be tested without a
 // browser.
-import type { Block, State, Task } from '@/types/api';
+import type { Block, CalendarEvent, State, Task } from '@/types/api';
 import { dayKey, minuteOfDay, rangesOn, type WeekRange } from './format';
 import { addDays } from './parse';
 
@@ -10,9 +10,11 @@ export interface Item {
   key: string;
   a: number;
   b: number;
-  /** Null for time the calendar has taken. */
+  /** Null for time a calendar has taken. */
   block: Block | null;
   task: Task | null;
+  /** What a calendar has there, when its events are read and not only its busy time. */
+  event: CalendarEvent | null;
   /** Side by side with what it overlaps: which column, and of how many. */
   lane: number;
   lanes: number;
@@ -22,6 +24,8 @@ export interface Day {
   date: string;
   hours: WeekRange[];
   items: Item[];
+  /** What goes on all day, shown above the hours. */
+  allDay: CalendarEvent[];
 }
 
 /** The part of a stretch of time that falls on a date, in minutes since midnight. */
@@ -38,6 +42,26 @@ function onDay(
     a: from < date ? 0 : minuteOfDay(s.start, zone),
     b: to > date ? 1440 : minuteOfDay(s.end - 1, zone) + 1,
   };
+}
+
+/** The parts of these stretches of time that no event accounts for. */
+export function unexplained(
+  busy: { start: number; end: number }[],
+  events: Pick<CalendarEvent, 'start' | 'end' | 'blocks'>[]
+): { start: number; end: number }[] {
+  let left = busy;
+  for (const e of events) {
+    if (!e.blocks) continue;
+    left = left.flatMap((b) =>
+      e.end <= b.start || e.start >= b.end
+        ? [b]
+        : [
+            { start: b.start, end: e.start },
+            { start: e.end, end: b.end },
+          ].filter((p) => p.end > p.start)
+    );
+  }
+  return left;
 }
 
 /** Give things that overlap a column each. Expects them in time order. */
@@ -64,7 +88,10 @@ function setLanes(items: Item[]): void {
  * is always there. A free weekend is not worth the width it would take.
  */
 export function planDays(
-  S: Pick<State, 'now' | 'settings' | 'hours' | 'blocks' | 'tasks' | 'plan'>
+  S: Pick<
+    State,
+    'now' | 'settings' | 'hours' | 'blocks' | 'tasks' | 'plan' | 'events'
+  >
 ): Day[] {
   const zone = S.settings.zone;
   const today = dayKey(S.now, zone);
@@ -77,14 +104,23 @@ export function planDays(
     addDays(today, S.settings.horizonDays - 1)
   );
   const days: Day[] = [];
+  const busyTime = unexplained(S.plan.busy, S.events);
   for (let date = today; date <= last; date = addDays(date, 1)) {
     const items: Item[] = [];
     for (const block of S.blocks) {
       const task = tasks.get(block.taskId);
       const at = task && onDay(block, date, zone);
-      if (at) items.push({ key: block.id, ...at, block, task, lane: 0, lanes: 1 });
+      if (at) items.push({ key: block.id, ...at, block, task, event: null, lane: 0, lanes: 1 });
     }
-    for (const busy of S.plan.busy) {
+    const allDay: CalendarEvent[] = [];
+    for (const event of S.events) {
+      const at = onDay(event, date, zone);
+      if (!at) continue;
+      if (event.allDay) allDay.push(event);
+      else
+        items.push({ key: event.id, ...at, block: null, task: null, event, lane: 0, lanes: 1 });
+    }
+    for (const busy of busyTime) {
       const at = onDay(busy, date, zone);
       if (at)
         items.push({
@@ -92,6 +128,7 @@ export function planDays(
           ...at,
           block: null,
           task: null,
+          event: null,
           lane: 0,
           lanes: 1,
         });
@@ -99,8 +136,8 @@ export function planDays(
     items.sort((x, y) => x.a - y.a || y.b - x.b);
     setLanes(items);
     const hours = rangesOn(S.hours, date);
-    if (date === today || hours.length || items.some((i) => i.block)) {
-      days.push({ date, hours, items });
+    if (date === today || hours.length || items.some((i) => i.block || i.event)) {
+      days.push({ date, hours, items, allDay });
     }
   }
   return days;
@@ -111,7 +148,7 @@ export function hourSpan(days: Day[], nowMinute: number | null): [number, number
   const spans = [
     ...days.flatMap((d) => d.hours),
     // An all-day event would stretch the day to midnight for no reason.
-    ...days.flatMap((d) => d.items.filter((i) => i.block || i.b - i.a < 720)),
+    ...days.flatMap((d) => d.items.filter((i) => i.block || i.event || i.b - i.a < 720)),
   ];
   if (nowMinute !== null) spans.push({ a: nowMinute, b: nowMinute } as WeekRange);
   if (!spans.length) return [8, 18];

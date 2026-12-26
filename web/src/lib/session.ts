@@ -66,6 +66,8 @@ export interface OAuthFlow {
   connect: boolean;
   /** Google's consent screen was asked for, so do not ask a second time. */
   consent: boolean;
+  /** Adding another Google account to read, not signing in. */
+  link?: boolean;
 }
 
 export const readOAuthFlow = (cookies: Jar): OAuthFlow | null => {
@@ -80,6 +82,7 @@ export const readOAuthFlow = (cookies: Jar): OAuthFlow | null => {
       state: flow.state,
       connect: flow.connect === true,
       consent: flow.consent === true,
+      ...(flow.link === true && { link: true }),
     };
   } catch {
     return null;

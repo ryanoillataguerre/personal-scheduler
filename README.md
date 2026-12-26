@@ -57,6 +57,26 @@ Dates, times and lengths are read by rules in the browser, at once. When they le
 - The model is `deepseek/deepseek-v4.1-flash-1214`, two cents per million tokens in and ten out in December 2026: a line costs well under a hundredth of a cent. `OPENROUTER_MODEL` picks another. It has to support structured outputs and be able to run without reasoning.
 - It is used for everyone on the server, on your key, up to 30 lines a minute each.
 
+## Your calendars
+
+In Settings, under **Your calendars**, add every account you keep a calendar in: any number of Google accounts, and iCloud. Their events show in the week by name, and nothing is planned over them. Dayloop reads them every 5 minutes and does not change them.
+
+Each calendar is set to one of three:
+
+- **Blocks time:** its events show, and Dayloop plans around the ones that are busy. An event marked free only shows.
+- **Show only:** its events show and take up no time. Public holidays and birthdays start here.
+- **Off.**
+
+An event you declined is left out. An invitation that is on several of your calendars shows once. All-day events are above the hours; one marked busy blocks the whole day.
+
+If an account stops answering, the others carry on, its events stay as they were last read, and the main screen says so.
+
+**Google.** Adding an account does not change who you are signed in as. Add the one you sign in with too, to see its events by name; before that Dayloop only sees when it is busy. Google asks for permission to view and edit events: Dayloop only reads them for now, and asking once saves connecting every account again when it can write to them. While your Google Cloud app is in Testing, Google ends the access after seven days, so set it to **In production**. Do not pick Google's "personal use" type, which allows only the account that made the app. If you cannot publish the app, share the other calendars with the account you sign in with instead, in Google Calendar's settings.
+
+**iCloud.** Apple needs an app-specific password: at [account.apple.com](https://account.apple.com), Sign-In and Security, App-Specific Passwords. Changing your Apple Account password cancels it, and then you make a new one and add iCloud again.
+
+These sign-ins are stored encrypted, with a key made from `SECRETS_KEY`, or from `GOOGLE_CLIENT_SECRET` if that is not set. If you change the one in use, add the accounts again.
+
 ## Named blocks
 
 Each block of hours can be given a name, such as `focus`, `home` or `review`. A task or habit can then be limited to the blocks you pick for it, any number of them:
@@ -124,7 +144,7 @@ How a habit repeats cannot be changed after it is created; delete it and add a n
 
 Every 5 minutes, and after every change, Dayloop rebuilds the plan from the current time:
 
-1. Free time is your hours minus busy time on the Google calendars you pick.
+1. Free time is your hours minus the events on [your calendars](#your-calendars).
 2. Tasks are placed in priority order, oldest first within a priority, each into the earliest free time that fits. No piece is shorter than the task's smallest piece.
 3. A block that ends without being marked done gets a grace period (15 minutes by default). After that it counts as missed: it is removed and its time is planned again, later the same day if hours remain, otherwise the next day you have hours. A record of each missed or skipped block is kept in the database (`block_outcomes`: what it was, when it was planned for, and whether it was missed or skipped). The Review screen reads it.
 4. Only the difference is pushed to Google Calendar, so blocks that did not move keep their events. After a change you make in the app, the app gets its answer as soon as the plan is saved and the calendar is updated just after.
@@ -259,7 +279,7 @@ Sign-in is the only gate, so the things around it are kept tight:
 - Sign-in attempts are limited for each visitor, and everything else for each account.
 - Pages are sent with `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Content-Security-Policy: frame-ancestors 'none'` and, over HTTPS, `Strict-Transport-Security`. `robots.txt` asks search engines to stay out.
 
-Google Calendar tokens are stored in the database as they are, not encrypted. They are narrow in what they allow (see [Set up Google sign-in](#set-up-google-sign-in)), but treat the database and its backups as private.
+The accounts under [Your calendars](#your-calendars) are stored encrypted. The token from signing in is stored as it is. It is narrow in what it allows (see [Set up Google sign-in](#set-up-google-sign-in)), but treat the database and its backups as private.
 
 ## Reach it from your phone
 
@@ -322,7 +342,7 @@ For an install from before accounts, where the app opened without signing in. Do
 
 Dayloop then creates a calendar called "Dayloop" for its blocks. On an iPhone it shows up in Apple Calendar under that Gmail account. If it does not, tick it at https://calendar.google.com/calendar/syncselect.
 
-What Dayloop can do with your account is deliberately limited to three things: see when you are busy (not what the events are), list your calendars so you can choose which ones block time, and manage the calendar it created. It cannot read or change your own events.
+What Dayloop can do through signing in is deliberately limited to three things: see when you are busy (not what the events are), list your calendars so you can choose which ones block time, and manage the calendar it created. It cannot read or change your own events, unless you also add the account under [Your calendars](#your-calendars).
 
 ## Keep the machine on
 
@@ -362,6 +382,7 @@ The repository holds two apps, each with its own `package.json` and lockfile. Th
 | `backend/src/auth/` | Google sign-in and sessions |
 | `backend/src/invites/`, `backend/src/users/` | The invite list, and accounts |
 | `backend/src/google/` | The calls to Google: sign-in (`oauth.ts`), busy time, calendar events |
+| `backend/src/calendars/` | The accounts whose events are read: Google (`google.ts`) and iCloud over CalDAV (`icloud.ts`, `ical.ts`) |
 | `backend/src/state/` | `GET /state`, the one answer the app draws everything from |
 | `backend/scripts/` | The one-time import from SQLite |
 | `web/` | Next.js 16 and React 19. The app, and the `/api/*` route that passes calls on to the backend. |
