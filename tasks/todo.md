@@ -110,3 +110,19 @@ Branch: `fix/plan-block-proportions`. Why: a block's height was `minutes / 20` r
 - A block grows past its time when it has more to show: a title that wraps, tags, a deadline, or its buttons (the block under way and one waiting to be marked always show theirs).
 - Not to scale, on purpose: gaps between blocks and hours with nothing planned stay closed up, so an empty afternoon is not a screen of blank space.
 - Not checked on the phone itself: Chrome on Linux has no SF Rounded, so line heights on iOS may differ by a pixel or two.
+
+---
+
+# Navigation you can see
+
+Branch: `fix/visible-navigation`. Reported by Ryan: no way to get to the tasks, habits or hours from the new home page.
+
+- [x] 1. `Nav`: all six screens, always shown; top on a computer, bottom bar on a phone. Replaces the Menu button
+- [x] 2. `/tasks` is a page again, with the line on it
+- [x] 3. The week takes the height the top bar leaves, not a fixed guess
+- [x] 4. The day headings are no longer cut off when the week is taller than the window
+
+## Review
+
+- Cause: the pages were behind a small "Menu" button, and on a phone the task list was 750px down, under the whole day.
+- Lint, tests and build pass. Checked in Chrome at laptop and phone size. Not in Safari.

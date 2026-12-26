@@ -17,6 +17,8 @@
   --warn-ink: #5C3B00;
   --on-color: #fff;
   --radius: 10px;
+  /* What the bottom edge is taken up by. On a phone that includes the page links. */
+  --tabs: env(safe-area-inset-bottom);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -53,7 +55,7 @@ body {
 main {
   max-width: 34rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem calc(env(safe-area-inset-bottom) + 5rem);
+  padding: 1.25rem 1rem calc(var(--tabs) + 5rem);
 }
 h1 { font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 0.25rem; }
 h2 { font-size: 1.0625rem; font-weight: 700; margin: 2rem 0 0.5rem; }
@@ -189,7 +191,7 @@ button { cursor: pointer; }
 .link { border: 0; background: none; padding: 0.4rem 0; color: var(--work); font-weight: 600; min-height: 2.75rem; }
 .x { border: 0; background: none; color: var(--muted); font-size: 1.25rem; width: 2.5rem; height: 2.75rem; }
 .savebar {
-  position: fixed; left: 0; right: 0; bottom: env(safe-area-inset-bottom);
+  position: fixed; left: 0; right: 0; bottom: var(--tabs);
   padding: 0.6rem 1rem; display: flex; justify-content: center; pointer-events: none;
 }
 .savebar .btn { pointer-events: auto; box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); min-width: 14rem; }
@@ -289,29 +291,25 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.875em; overflow
 
 /* ---- Top bar ---- */
 .topbar {
-  display: flex; align-items: flex-start; gap: 0.75rem; border-bottom: 1px solid var(--line);
-  padding: calc(env(safe-area-inset-top) + 0.9rem) max(1.5rem, env(safe-area-inset-right)) 0.75rem max(1.5rem, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  padding: calc(env(safe-area-inset-top) + 0.4rem) max(1.5rem, env(safe-area-inset-right)) 0.4rem max(1.5rem, env(safe-area-inset-left));
 }
+.pages { display: flex; gap: 0.25rem; margin-left: -0.75rem; }
+.pages a {
+  display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; border-radius: 8px;
+  color: var(--muted); font-weight: 500; text-decoration: none;
+}
+.pages a:hover { background: var(--surface); }
+.pages a[aria-current="page"] { color: var(--ink); font-weight: 700; }
 .quiet {
   border: 0; background: none; color: inherit; border-radius: 8px; padding: 0 0.75rem; min-height: 2.75rem;
   display: inline-flex; align-items: center; font-weight: 500; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .quiet:hover { background: var(--surface); }
 .quiet:disabled { opacity: 0.3; cursor: default; }
-.back { margin-left: -0.75rem; }
-.menu { position: relative; margin-left: auto; flex: none; }
-.menu summary { list-style: none; }
-.menu summary::-webkit-details-marker { display: none; }
-.menu nav {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem; padding: 0.4rem;
-  display: grid; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
-}
-.menu nav a { color: inherit; text-decoration: none; padding: 0.65rem 0.75rem; border-radius: 8px; }
-.menu nav a:hover { background: var(--surface); }
-.menu nav a[aria-current="page"] { font-weight: 700; }
 
 /* ---- The line ---- */
-.composer { flex: 1; min-width: 0; }
+.composer { min-width: 0; }
 .composer form { display: flex; align-items: center; gap: 0.75rem; }
 .composer input#line {
   flex: 1; min-width: 0; min-height: 2.75rem; border: 0; background: none; padding: 0; border-radius: 0;
@@ -337,7 +335,10 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.875em; overflow
 
 /* ---- The main screen ---- */
 main:has(.home) { max-width: none; padding: 0; }
-.home { display: grid; grid-template-columns: 19rem minmax(0, 1fr); height: calc(100dvh - 7.6rem); min-height: 34rem; }
+.home { display: grid; grid-template-columns: 19rem minmax(0, 1fr); height: 100%; min-height: 30rem; }
+/* The week fills whatever the top bar leaves, however many lines that takes. */
+body:has(.home) { display: flex; flex-direction: column; height: 100dvh; }
+body:has(.home) > main { flex: 1; width: 100%; min-height: 0; }
 .side { border-right: 1px solid var(--line); overflow: auto; padding: 1rem 0.75rem 5rem 1rem; }
 .side .notice { margin-left: 0.5rem; }
 .nowcard { margin: 0 0 1rem 0.5rem; padding: 0.85rem 0.9rem 0.95rem; border-radius: 12px; background: var(--work); color: var(--on-color); }
@@ -371,7 +372,7 @@ main:has(.home) { max-width: none; padding: 0; }
   flex: 1; min-height: 0; overflow: auto; padding-bottom: 1rem;
   display: grid; grid-template-columns: 3.4rem repeat(var(--n), minmax(0, 1fr));
   /* Each hour gets its share of the height, and never less than can be read. */
-  grid-template-rows: auto minmax(calc(var(--hours) * 3.1rem), 1fr);
+  grid-template-rows: max-content minmax(calc(var(--hours) * 3.1rem), 1fr);
 }
 .grid h3 {
   position: sticky; top: 0; z-index: 6; margin: 0; padding: 0.4rem 0.5rem 0.6rem; background: var(--paper);
@@ -411,9 +412,15 @@ main:has(.home) { max-width: none; padding: 0; }
 .notes { margin: 0.6rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 52rem) {
+  :root { --tabs: calc(env(safe-area-inset-bottom) + 3.25rem); }
   .topbar { padding-inline: 1rem; }
-  .menu { position: static; }
-  .menu nav { right: 1rem; top: calc(env(safe-area-inset-top) + 3.8rem); }
+  .topbar:not(:has(.composer)) { border: 0; padding-block: env(safe-area-inset-top) 0; }
+  .pages {
+    position: fixed; inset: auto 0 0; z-index: 20; margin: 0; gap: 0; background: var(--paper); border-top: 1px solid var(--line);
+    padding: 0 max(0.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.25rem, env(safe-area-inset-left));
+  }
+  .pages a { flex: 1; justify-content: center; min-height: 3.25rem; padding: 0; font-size: 0.875rem; }
+  body:has(.home) { display: block; height: auto; }
   .examples button:nth-of-type(n + 3) { display: none; }
   .home { display: flex; flex-direction: column; height: auto; }
   .side { display: contents; }
@@ -428,7 +435,7 @@ main:has(.home) { max-width: none; padding: 0; }
 
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 20;
-  bottom: calc(env(safe-area-inset-bottom) + 1.5rem); width: max-content; max-width: 90vw;
+  bottom: calc(var(--tabs) + 1.5rem); width: max-content; max-width: 90vw;
   background: var(--ink); color: var(--paper); padding: 0.6rem 1rem; border-radius: 999px; font-size: 0.9375rem;
 }
 .toast:not([hidden]) { display: flex; align-items: center; gap: 0.9rem; }

@@ -17,7 +17,7 @@ The Hours page opens with a picture of the current week: one column per day, eac
 
 ## The main screen
 
-The screen has three parts: the line at the top, the open tasks on the left (most important first) and the days ahead. Habits, Review, Hours and Settings are in the menu.
+The screen has three parts: the line at the top, the open tasks on the left (most important first) and the days ahead. Links to Tasks, Habits, Hours, Review and Settings are always in sight: along the top on a computer, along the bottom on a phone. **Tasks** is the same list with the screen to itself, and the line works there too.
 
 Type what needs doing, with whatever you know about it, and press Enter. While you type, the week shows the plan with it already in, and the line says when it lands and what it moves. Nothing is saved until Enter. The length, deadline and priority it read appear as buttons you can change.
 
@@ -119,7 +119,7 @@ In the app, a block under way offers **Done**, **Did part** and **Not now**.
 
 ## Review
 
-**Review** in the menu opens a look back, for the end of the day and the end of the week. It changes nothing; it only adds up what is already recorded.
+The **Review** page is a look back, for the end of the day and the end of the week. It changes nothing; it only adds up what is already recorded.
 
 - **Today:** time marked done, by task or habit and by tag. Blocks that ended without being marked link back to the main screen. Blocks that came off the plan, missed or put off, are listed with **I did it**, which opens the Log sheet for that task or habit.
 - **Tomorrow:** what is planned, and what the plan found no room for.
