@@ -46,6 +46,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       CALENDAR_NAME: ${CALENDAR_NAME:-Dayloop}
+      # Optional. Encrypts the sign-ins to added calendars.
+      SECRETS_KEY: ${SECRETS_KEY:-}
       # Required. The Google address of the person who runs this server.
       OWNER_EMAIL: ${OWNER_EMAIL:-}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}

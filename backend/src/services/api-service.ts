@@ -96,11 +96,16 @@ process.on('unhandledRejection', (reason) => {
     // cleared out on the way. Once now, then on every tick.
     const plan = new PlanService();
     const auth = new AuthService();
+    // A slow calendar server can make a round outlast the wait for the next.
+    let busy = false;
     const tick = async () => {
+      if (busy) return;
+      busy = true;
       await auth
         .deleteExpired()
         .catch((e) => logger.error('Clearing ended sessions failed:', e));
       await plan.replanAll().catch((e) => logger.error('Replan failed:', e));
+      busy = false;
     };
     void tick();
     ticker = setInterval(tick, config.tickMin * 60_000);

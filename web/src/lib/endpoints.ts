@@ -5,6 +5,7 @@
 
 import { apiClient } from './apiClient';
 import type {
+  CalendarUse,
   HabitInput,
   Hours,
   Invite,
@@ -113,6 +114,16 @@ export const google = {
   disconnect: () => post('/google/disconnect'),
 };
 
+/** The calendars that are read. A Google account is added at /oauth/start?link=1. */
+export const calendars = {
+  addIcloud: (email: string, password: string) =>
+    post('/calendars/icloud', { email, password }),
+  setUse: (id: string, use: CalendarUse) =>
+    apiClient.request<State>({ method: 'PUT', path: `/calendars/${id}`, body: { use } }),
+  removeAccount: (id: string) =>
+    apiClient.request<State>({ method: 'DELETE', path: `/calendars/accounts/${id}` }),
+};
+
 export const backups = {
   /** Owner only. */
   create: () => post('/backups'),
@@ -161,6 +172,7 @@ export const api = {
   hours,
   settings,
   google,
+  calendars,
   backups,
   account,
   invites,

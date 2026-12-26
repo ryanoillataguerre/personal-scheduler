@@ -343,3 +343,50 @@ describe('/oauth/*', () => {
     expect(JSON.parse(calls[0].body!)).toEqual({ code: 'c', connect: true });
   });
 });
+
+describe('adding a Google account', () => {
+  const flow = (state = 's1') =>
+    `dayloop_session=tok; dayloop_oauth=${encodeURIComponent(
+      JSON.stringify({ state, connect: false, consent: true, link: true })
+    )}`;
+
+  it('starts as the person signed in, and marks the flow as a link', async () => {
+    backend([200, { data: { url: 'https://google.test/x', state: 's1' } }]);
+    const response = await oauth(
+      request('/oauth/start?link=1', { headers: { cookie: 'dayloop_session=tok' } }),
+      action('start')
+    );
+    expect(calls[0].url).toBe('http://backend.test/calendars/google/start');
+    expect(calls[0].headers.Authorization).toBe('Bearer tok');
+    expect(response.headers.get('location')).toBe('https://google.test/x');
+    expect(decodeURIComponent(cookies(response))).toContain('"link":true');
+  });
+
+  it('finishes without touching the session', async () => {
+    backend([200, { data: {} }]);
+    const response = await oauth(
+      request('/oauth/callback?code=c1&state=s1', { headers: { cookie: flow() } }),
+      action('callback')
+    );
+    expect(calls[0].url).toBe('http://backend.test/calendars/google');
+    expect(calls[0].body).toBe('{"code":"c1"}');
+    expect(response.headers.get('location')).toBe('/settings?link=done');
+    expect(cookies(response)).not.toContain('dayloop_session');
+  });
+
+  it('goes back to Settings when it fails, and does nothing with a state that is not ours', async () => {
+    backend([400, { error: { message: 'no' } }]);
+    const failed = await oauth(
+      request('/oauth/callback?code=c1&state=s1', { headers: { cookie: flow() } }),
+      action('callback')
+    );
+    expect(failed.headers.get('location')).toBe('/settings?link=failed');
+    backend();
+    const forged = await oauth(
+      request('/oauth/callback?code=c1&state=other', { headers: { cookie: flow() } }),
+      action('callback')
+    );
+    expect(calls).toHaveLength(0);
+    expect(forged.headers.get('location')).toBe('/settings?link=failed');
+  });
+});

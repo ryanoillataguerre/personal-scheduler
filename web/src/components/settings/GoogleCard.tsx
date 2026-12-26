@@ -53,13 +53,15 @@ export function GoogleCard({
     body = (
       <>
         <p>
-          Connected. Blocks go to a calendar named Dayloop; turn it on in Apple
+          Blocks go to a Google calendar named Dayloop; turn it on in Apple
           Calendar under your Gmail account.
         </p>
-        <span className="label" style={{ marginTop: ".5rem" }}>
-          Events on these calendars block time
-        </span>
-        {g.calendars.length ? (
+        {!g.linked && (
+          <span className="label" style={{ marginTop: ".5rem" }}>
+            Events on these calendars block time
+          </span>
+        )}
+        {g.linked ? null : g.calendars.length ? (
           g.calendars.map((c) => (
             <label key={c.id} className="check">
               <input
@@ -88,7 +90,7 @@ export function GoogleCard({
 
   return (
     <>
-      <h2>Google Calendar</h2>
+      <h2>Where blocks are written</h2>
       <div className="card">
         {g.error && <p className="notice">{g.error}</p>}
         {body}

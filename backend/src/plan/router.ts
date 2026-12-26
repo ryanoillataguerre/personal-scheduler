@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import CalendarsService from '../calendars/service.js';
 import { change } from '../state/change.js';
 import { BadRequestError } from '../utils/errors/index.js';
 import { errorPassthrough } from '../utils/express.js';
@@ -13,9 +14,14 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
  */
 const router = Router();
 
-// Nothing to change: the replan that follows every change is the point.
+// Nothing to change: reading the calendars, and the replan that follows every
+// change, are the point.
 router.post(
   '/replan',
+  errorPassthrough(async (req, _res, next) => {
+    await new CalendarsService().refresh(req.userId as string);
+    next();
+  }),
   change(async () => {})
 );
 

@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon';
 import BackupsService from '../backups/service.js';
+import CalendarsService from '../calendars/service.js';
 import GoogleService, { CalendarInfo } from '../google/service.js';
 import HabitsService from '../habits/service.js';
 import { toHabitDto } from '../habits/types.js';
@@ -74,11 +75,14 @@ class StateService {
       orderBy: { start: 'asc' },
     });
 
+    const calendarsService = new CalendarsService(this.db);
+    const linked = await calendarsService.coversSignIn(userId);
     const google = new GoogleService(this.db);
     const connected = await google.connected(userId);
     let calendars: CalendarInfo[] = [];
     let calendarError: string | null = null;
-    if (connected) {
+    // Once the account is linked, its calendars are in `accounts`.
+    if (connected && !linked) {
       try {
         calendars = await google.listCalendars(userId);
       } catch (e) {
@@ -106,10 +110,17 @@ class StateService {
       google: {
         configured: GoogleService.configured(),
         connected,
+        linked,
         error: GoogleService.error(userId) ?? calendarError,
         calendars,
         redirectUri: GoogleService.redirectUri(),
       },
+      accounts: await calendarsService.accounts(userId),
+      events: await calendarsService.events(
+        userId,
+        dayStart.getTime(),
+        dayStart.getTime() + settings.horizonDays * DAY
+      ),
       helpers: {
         voice: VoiceService.configured(),
         reader: ReaderService.configured(),

@@ -3,6 +3,7 @@
 import { Block, Habit, Task } from '@prisma/client';
 import { DateTime } from 'luxon';
 import { recordOutcomes, removeBlocks } from '../blocks/queries.js';
+import CalendarsService from '../calendars/service.js';
 import GoogleService from '../google/service.js';
 import { habitDays } from '../habits/periods.js';
 import HabitsService from '../habits/service.js';
@@ -431,11 +432,14 @@ class PlanService {
     const google = new GoogleService(this.db);
     const now = Date.now();
     const s = await new SettingsService(this.db).get(userId);
-    const busy = await google.fetchBusy(
-      userId,
-      now,
-      now + s.horizonDays * 24 * 60 * MIN
-    );
+    const until = now + s.horizonDays * 24 * 60 * MIN;
+    const calendars = new CalendarsService(this.db);
+    const busy = [
+      ...((await calendars.coversSignIn(userId))
+        ? []
+        : await google.fetchBusy(userId, now, until)),
+      ...(await calendars.busy(userId, now, until)),
+    ];
     const info = await withUserLock(userId, () =>
       this.planNow(userId, Date.now(), busy)
     );
@@ -488,9 +492,14 @@ class PlanService {
    * stop the rest.
    */
   async replanAll(): Promise<void> {
-    const ids = await new UsersService(this.db).idsWithWork();
+    const calendars = new CalendarsService(this.db);
+    const ids = new Set([
+      ...(await new UsersService(this.db).idsWithWork()),
+      ...(await calendars.userIds()),
+    ]);
     for (const id of ids) {
       try {
+        await calendars.refresh(id);
         await this.replan(id);
       } catch (e) {
         logger.error(`Replan failed for user ${id}:`, e);

@@ -1,3 +1,23 @@
+# Every calendar in one week
+
+Plan: `docs/plans/2026-12-24-feat-one-line-multi-calendar-plan.md`, the reading half of steps 2 and 3. Branch: `feat/all-calendars`.
+
+- [x] 1. `calendar_accounts`, `calendars`, `calendar_events`: any number of accounts, and a copy of their events
+- [x] 2. Google (`events.list`) and iCloud (CalDAV, repeats written out) behind one `CalendarReader`
+- [x] 3. Read on the heartbeat and on Replan now. Planning uses the copy, so a tap waits on nobody
+- [x] 4. `/oauth/start?link=1`: add an account without changing who is signed in
+- [x] 5. Settings and the week
+- [x] 6. Sign-ins encrypted
+
+## Review
+
+- Writing blocks to a chosen calendar is not in this. Blocks still go to the Dayloop calendar.
+- #26 is not a base for this after all: its interface is about writing blocks for one account, and reading events is a different shape. Nothing here conflicts with adding Outlook as a third reader.
+- iCloud was run against Radicale, a real CalDAV server, from the Settings page to the week, not against Apple. Google was run against stand-ins only.
+- Dayloop's sign-in token is still stored as it is. Encrypting it would break going back a version.
+
+---
+
 # Speaking a task, and harder wording
 
 Branch: `feat/voice-and-smart-timing`, on top of `feat/one-line-multi-calendar`.

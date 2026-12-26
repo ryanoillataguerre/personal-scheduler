@@ -10,6 +10,16 @@ export const CALENDAR_SCOPES = [
   'https://www.googleapis.com/auth/calendar.calendarlist.readonly', // list calendars to choose from
 ];
 
+/**
+ * What Dayloop may do with an account linked for its events. Reading them
+ * would do for now. Writing to the calendar someone picks is planned, and
+ * asking for it here saves connecting every account a second time.
+ */
+export const LINK_SCOPES = [
+  'https://www.googleapis.com/auth/calendar.events',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+];
+
 /** Who is signing in. */
 const SIGN_IN_SCOPES = ['openid', 'email', 'profile'];
 
@@ -29,6 +39,8 @@ export interface GoogleSignIn {
   tokens: Credentials;
   /** Whether all the calendar scopes were granted. People can untick them. */
   calendarGranted: boolean;
+  /** Whether events can be read, as asked for when linking an account. */
+  eventsGranted: boolean;
 }
 
 export interface GoogleOAuth {
@@ -38,6 +50,11 @@ export interface GoogleOAuth {
    * after the first time.
    */
   authUrl(state: string, consent: boolean): string;
+  /**
+   * The Google page for linking a further account. It always asks which
+   * account, and always shows consent, so there is a refresh token.
+   */
+  linkUrl(state: string): string;
   /** Trade the code Google sent back for tokens, and verify who it is. */
   exchange(code: string): Promise<GoogleSignIn>;
   /** Take back a grant. Works with an access token or a refresh token. */
@@ -70,6 +87,16 @@ export const googleOAuth: GoogleOAuth = {
     });
   },
 
+  linkUrl(state) {
+    return oauthClient().generateAuthUrl({
+      access_type: 'offline',
+      include_granted_scopes: true,
+      scope: [...SIGN_IN_SCOPES, ...LINK_SCOPES],
+      state,
+      prompt: 'consent select_account',
+    });
+  },
+
   async exchange(code) {
     const client = oauthClient();
     const { tokens } = await client.getToken(code);
@@ -94,6 +121,7 @@ export const googleOAuth: GoogleOAuth = {
       },
       tokens,
       calendarGranted: CALENDAR_SCOPES.every((s) => granted.has(s)),
+      eventsGranted: LINK_SCOPES.every((s) => granted.has(s)),
     };
   },
 

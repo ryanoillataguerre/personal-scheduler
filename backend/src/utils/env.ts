@@ -61,6 +61,14 @@ export const config = {
   get ownerEmail(): string | null {
     return process.env.OWNER_EMAIL?.trim().toLowerCase() || null;
   },
+  /** What stored sign-ins are encrypted with. See utils/secrets.ts. */
+  get secretsKey(): string {
+    return process.env.SECRETS_KEY?.trim() || '';
+  },
+  /** Where iCloud's calendars are. Only tests change it. */
+  get icloudUrl(): string {
+    return process.env.ICLOUD_URL || 'https://caldav.icloud.com';
+  },
   /** Where the voice container answers. Empty for no voice input. */
   get voiceUrl(): string {
     return (process.env.VOICE_URL || '').replace(/\/$/, '');
