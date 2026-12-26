@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Block, PlanPreview, ReadFacts, State, Task } from '@/types/api';
-import { landing, mergeFacts, toInput } from './draft';
+import { fromFound, landing, mergeFacts, toInput } from './draft';
 import type { Facts } from './parse';
 
 const facts = (over: Partial<Facts> = {}): Facts => ({ title: 'write report', tags: [], blocks: [], ...over });
@@ -84,5 +84,32 @@ describe('mergeFacts', () => {
     const f = mergeFacts(facts({ dueDate: '2026-12-25', startDate: '2026-12-25' }), model({ fixedAt: '2026-12-25T19:00' }));
     expect(f.fixedAt).toBe('2026-12-25T19:00');
     expect(f.dueDate).toBeUndefined();
+  });
+});
+
+describe('a task found in notes', () => {
+  const found = {
+    title: 'send the deck',
+    priority: null,
+    durationMin: null,
+    dueDate: '2026-12-28',
+    startDate: null,
+    fixedAt: null,
+    who: 'Sam',
+  };
+  test('is an ordinary task, with the usual length when none was given', () => {
+    expect(fromFound(found, 'work')).toMatchObject({
+      title: 'Send the deck',
+      durationMin: 60,
+      minChunkMin: 60,
+      priority: 2,
+      dueDate: '2026-12-28',
+      tags: ['work'],
+    });
+  });
+  test('is an event when it has a time', () => {
+    expect(
+      fromFound({ ...found, dueDate: null, fixedAt: '2026-12-28T15:00', durationMin: 30 })
+    ).toMatchObject({ fixedAt: '2026-12-28T15:00', dueDate: null, durationMin: 30 });
   });
 });

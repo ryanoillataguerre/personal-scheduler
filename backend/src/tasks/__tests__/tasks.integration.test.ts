@@ -349,3 +349,27 @@ test('a task that keeps slipping can be tried again, in smaller pieces', async (
   await tasks.update(userId, id, { durationMin: 45 });
   assert.equal((await tasks.get(userId, id)).missedCount, 2);
 });
+
+test('several tasks are added together, in order, or not at all', async () => {
+  const userId = await makeUser();
+  const add = (list: unknown) => tasks.createMany(userId, { tasks: list });
+  await add([
+    { title: 'First', durationMin: 30 },
+    { title: 'Second', durationMin: 60, dueDate: '2026-12-04' },
+  ]);
+  const titles = async () =>
+    (
+      await dbClient.task.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+      })
+    ).map((t) => t.title);
+  assert.deepEqual(await titles(), ['First', 'Second']);
+  await assert.rejects(
+    add([{ title: 'Third', durationMin: 30 }, { title: '' }]),
+    /title/
+  );
+  await assert.rejects(add([]), /1 to 50/);
+  await assert.rejects(add('x'), /1 to 50/);
+  assert.deepEqual(await titles(), ['First', 'Second']);
+});

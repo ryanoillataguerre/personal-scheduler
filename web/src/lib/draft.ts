@@ -1,6 +1,6 @@
 // From the line someone types, and the chips under it, to the task to save,
 // and what to say about where it lands. Pure functions.
-import type { PlanPreview, ReadFacts, State, Task, TaskInput } from '@/types/api';
+import type { FoundTask, PlanPreview, ReadFacts, State, Task, TaskInput } from '@/types/api';
 import { clockTime, dayKey, dur, plural, shortDate, when } from './format';
 import { addDays, type Facts } from './parse';
 
@@ -87,6 +87,24 @@ export function toInput(
     fixedAt,
   };
 }
+
+/** A task found in notes, to save as it is unless something is changed. */
+export const fromFound = (f: FoundTask, tag: string | null = null): TaskInput =>
+  toInput(
+    {
+      title: f.title,
+      durationMin: f.durationMin ?? undefined,
+      priority: f.priority ?? undefined,
+      dueDate: f.dueDate ?? undefined,
+      startDate: f.startDate ?? undefined,
+      fixedAt: f.fixedAt ?? undefined,
+      tags: [],
+      blocks: [],
+    },
+    {},
+    null,
+    tag
+  );
 
 /** A date in the fewest words that say which: "today", "tomorrow", "Fri, Dec 25". */
 export const dayWord = (date: string, today: string, locale?: string): string =>

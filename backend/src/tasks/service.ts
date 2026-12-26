@@ -8,6 +8,7 @@ import { STUCK_AFTER } from './types.js';
 import { parseLogMinutes, parseTask } from './validation.js';
 
 const MIN = 60_000;
+const MOST_AT_ONCE = 50;
 
 class TasksService {
   constructor(private db: Db = dbClient) {}
@@ -36,6 +37,25 @@ class TasksService {
         fixedAt: t.fixedAt,
         createdAt: new Date(now),
       },
+    });
+  }
+
+  /** Add several at once. If one cannot be read, none is added. */
+  async createMany(
+    userId: string,
+    body: unknown,
+    now = Date.now()
+  ): Promise<void> {
+    const { tasks } = asRecord(body);
+    if (!Array.isArray(tasks) || !tasks.length || tasks.length > MOST_AT_ONCE) {
+      throw new BadRequestError(`Send 1 to ${MOST_AT_ONCE} tasks.`);
+    }
+    await withTx(this.db, async (tx) => {
+      const service = new TasksService(tx);
+      // A moment apart, so they stay in the order they came in.
+      for (const [i, task] of tasks.entries()) {
+        await service.create(userId, task, now + i);
+      }
     });
   }
 

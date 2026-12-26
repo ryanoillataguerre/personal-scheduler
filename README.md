@@ -57,6 +57,12 @@ Dates, times and lengths are read by rules in the browser, at once. When they le
 - The model is `deepseek/deepseek-v4.1-flash-1214`, two cents per million tokens in and ten out in December 2026: a line costs well under a hundredth of a cent. `OPENROUTER_MODEL` picks another. It has to support structured outputs and be able to run without reasoning.
 - It is used for everyone on the server, on your key, up to 30 lines a minute each.
 
+### Tasks from notes
+
+With `OPENROUTER_API_KEY` set, **Find tasks in notes** under the line takes meeting notes, a message or an email and lists the tasks in it. Pasting several lines into the line opens it too. Nothing is sent until you tap **Find tasks**, and nothing is added until you have looked at the list, where you can change the wording, length and deadline. Tasks the text gives to somebody else are shown with their name and left unticked.
+
+The whole text goes to the model, up to 12,000 characters, under the same terms as above. Do not use it for text your employer does not let you send to outside services.
+
 ## Your calendars
 
 In Settings, under **Your calendars**, add every account you keep a calendar in: any number of Google accounts, and iCloud. Their events show in the week by name, and nothing is planned over them. Dayloop reads them every 5 minutes and does not change them.
