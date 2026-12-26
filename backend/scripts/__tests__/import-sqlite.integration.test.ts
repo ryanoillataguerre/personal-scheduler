@@ -645,16 +645,19 @@ test('everything is imported under the user, with its links and calendar events 
     }
   );
   const { weekly, overrides } = settings.hours as unknown as Hours;
-  assert.deepEqual({ weekly, overrides }, {
-    weekly: {
-      '1': [
-        { start: '09:00', end: '10:00', name: null, strict: false },
-        { start: '10:00', end: '11:00', name: 'focus', strict: false },
-      ],
-      '2': [{ start: '09:00', end: '10:00', name: 'home', strict: true }],
-    },
-    overrides: { '2026-12-25': [] },
-  });
+  assert.deepEqual(
+    { weekly, overrides },
+    {
+      weekly: {
+        '1': [
+          { start: '09:00', end: '10:00', name: null, strict: false },
+          { start: '10:00', end: '11:00', name: 'focus', strict: false },
+        ],
+        '2': [{ start: '09:00', end: '10:00', name: 'home', strict: true }],
+      },
+      overrides: { '2026-12-25': [] },
+    }
+  );
   assert.deepEqual(settings.plan, {
     at: at('2026-12-07T07:55'),
     unscheduled: [{ taskId: taxes.id, minutes: 0 }], // the task that no longer exists is dropped
