@@ -48,6 +48,10 @@ test("saving settings changes only that user's settings and calendar events", as
     reminderMin: null,
     busyCalendars: ['primary', 'work@example.com'],
     deadlineCushionHours: 0,
+    morningAt: '07:30',
+    eveningAt: 'work',
+    weekAt: '17:00',
+    alerts: true,
   });
   assert.deepEqual(await settings.get(theirs), {
     zone: ZONE,
@@ -58,6 +62,10 @@ test("saving settings changes only that user's settings and calendar events", as
     reminderMin: 0,
     busyCalendars: ['primary'],
     deadlineCushionHours: 24,
+    morningAt: '07:30',
+    eveningAt: 'work',
+    weekAt: '17:00',
+    alerts: true,
   });
 
   // The alert is part of each event, so my planned blocks need pushing again. Theirs do not.

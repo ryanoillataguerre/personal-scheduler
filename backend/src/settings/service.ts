@@ -26,6 +26,24 @@ export interface Settings {
   busyCalendars: string[];
   /** Aim to finish tasks with a deadline this many hours before they are due. */
   deadlineCushionHours: number;
+  /** When the morning brief is sent, "HH:MM". Null for never. */
+  morningAt: string | null;
+  /** When the day is closed: "HH:MM", or "work" for when its work ends. Null for never. */
+  eveningAt: string | null;
+  /** When, on a Sunday, the week ahead is laid out. Null for never. */
+  weekAt: string | null;
+  /** Whether to be told when something is slipping. */
+  alerts: boolean;
+}
+
+/** A time of day to be notified at, or null for never. Left out, it stays as it was. */
+function clock(raw: unknown, was: string | null, extra?: string) {
+  if (raw === undefined) return was;
+  if (raw === null || raw === '') return null;
+  if (raw === extra || /^([01]\d|2[0-3]):[0-5]\d$/.test(String(raw))) {
+    return String(raw);
+  }
+  throw new BadRequestError('Times must be like 07:30.');
 }
 
 export const toSettings = (row: UserSettings): Settings => ({
@@ -37,6 +55,10 @@ export const toSettings = (row: UserSettings): Settings => ({
   reminderMin: row.reminderMin,
   busyCalendars: row.busyCalendars,
   deadlineCushionHours: row.deadlineCushionHours,
+  morningAt: row.morningAt,
+  eveningAt: row.eveningAt,
+  weekAt: row.weekAt,
+  alerts: row.alerts,
 });
 
 class SettingsService {
@@ -92,6 +114,10 @@ class SettingsService {
         0,
         336
       ),
+      morningAt: clock(b.morningAt, cur.morningAt),
+      eveningAt: clock(b.eveningAt, cur.eveningAt, 'work'),
+      weekAt: clock(b.weekAt, cur.weekAt),
+      alerts: typeof b.alerts === 'boolean' ? b.alerts : cur.alerts,
     };
     await withTx(this.db, async (tx) => {
       // The alert is part of each calendar event, so a change has to be pushed to Google.

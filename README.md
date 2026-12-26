@@ -17,7 +17,7 @@ The Hours page opens with a picture of the current week: one column per day, eac
 
 ## The main screen
 
-The screen has three parts: the line at the top, the open tasks on the left (most important first) and the days ahead. Links to Tasks, Habits, Hours, Review and Settings are always in sight: along the top on a computer, along the bottom on a phone. **Tasks** is the same list with the screen to itself, and the line works there too.
+The screen has three parts: the line at the top, the open tasks on the left (most important first) and the days ahead. Links to Tasks, Habits, People, Hours, Review and Settings are always in sight: along the top on a computer, along the bottom on a phone. **Tasks** is the same list with the screen to itself, and the line works there too.
 
 Type what needs doing, with whatever you know about it, and press Enter. While you type, the week shows the plan with it already in, and the line says when it lands and what it moves. Nothing is saved until Enter. The length, deadline and priority it read appear as buttons you can change.
 
@@ -76,6 +76,35 @@ If an account stops answering, the others carry on, its events stay as they were
 **iCloud.** Apple needs an app-specific password: at [account.apple.com](https://account.apple.com), Sign-In and Security, App-Specific Passwords. Changing your Apple Account password cancels it, and then you make a new one and add iCloud again.
 
 These sign-ins are stored encrypted, with a key made from `SECRETS_KEY`, or from `GOOGLE_CLIENT_SECRET` if that is not set. If you change the one in use, add the accounts again.
+
+## Kinds of day
+
+Set how long a day is with one tap: **Short**, **Long** or **Off**, on the Hours page for this week and the next, or above a day's column in the week. Each kind has its own hours, which you change further down the Hours page. They start as 9 to 7, 9 to 9, and no work, each with a little time reserved for tasks that pick the block named `personal`. A day set to nothing keeps its usual hours, and one-off hours win over both.
+
+## People
+
+The People page holds who you mean to see and how often: some number of times a week, or once every few weeks. Time kept for someone is off limits to work. Nothing is planned over it, and it can move only within its own week.
+
+- **Place them** finds open time for everyone who is short of it: evenings once work ends, and weekend afternoons. A day that ends at nine offers no evening.
+- A calendar event with the person's name in its title counts as seeing them. So does **Seen**.
+- An event on your calendar that runs into kept time is flagged on the main screen, with a button to move it.
+
+Kept time shows in Dayloop only. It is not written to a calendar.
+
+## Notifications
+
+Turn them on under **Settings → Notifications**, on each phone or browser that should get them.
+
+| When | What |
+| --- | --- |
+| Morning, 7:30 | What is at a set time, the three things that matter most, something due today, and who you are seeing |
+| When that day's work ends | What still needs confirming, what was done, and when tomorrow starts |
+| Sunday, 5 PM | The days without a length and the people without a time, if there are any |
+| As it happens | Something is slipping: a deadline that won't be met, an event running into time with someone, a calendar account that stopped answering, a task that came off the plan three times, someone overdue |
+
+Of the last kind at most three come in a day, and none at night or during time you kept for someone. Each thing is told once.
+
+They need an `https://` address. On an iPhone or iPad, add Dayloop to the Home Screen first and open it from there. The messages are encrypted for the device; Apple, Google or Mozilla pass them on without being able to read them. The server makes its own signing key the first time and keeps it encrypted in the database (see `SECRETS_KEY` in `.env.example`: if that changes, turn notifications on again on each device).
 
 ## Named blocks
 
@@ -382,6 +411,8 @@ The repository holds two apps, each with its own `package.json` and lockfile. Th
 | `backend/src/auth/` | Google sign-in and sessions |
 | `backend/src/invites/`, `backend/src/users/` | The invite list, and accounts |
 | `backend/src/google/` | The calls to Google: sign-in (`oauth.ts`), busy time, calendar events |
+| `backend/src/people/` | Who to keep up with, the time kept for them, and where more would fit (`times.ts`) |
+| `backend/src/notices/` | Notifications: what to say and when (`words.ts`), and sending it (`push.ts`) |
 | `backend/src/calendars/` | The accounts whose events are read: Google (`google.ts`) and iCloud over CalDAV (`icloud.ts`, `ical.ts`) |
 | `backend/src/state/` | `GET /state`, the one answer the app draws everything from |
 | `backend/scripts/` | The one-time import from SQLite |

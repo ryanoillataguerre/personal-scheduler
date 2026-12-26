@@ -20,7 +20,11 @@ const DAY = 86_400_000;
 class StateService {
   constructor(private db: Db = dbClient) {}
 
-  async get(userId: string, now = Date.now()): Promise<State> {
+  /**
+   * With `quick`, Google is not asked for the calendars to choose from: only
+   * the Settings page needs those.
+   */
+  async get(userId: string, now = Date.now(), quick = false): Promise<State> {
     const row = await new SettingsService(this.db).row(userId);
     const settings = toSettings(row);
     const dayStart = DateTime.fromMillis(now, { zone: settings.zone })
@@ -83,7 +87,7 @@ class StateService {
     let calendars: CalendarInfo[] = [];
     let calendarError: string | null = null;
     // Once the account is linked, its calendars are in `accounts`.
-    if (connected && !linked) {
+    if (connected && !linked && !quick) {
       try {
         calendars = await google.listCalendars(userId);
       } catch (e) {

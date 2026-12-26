@@ -49,6 +49,21 @@ export interface Settings {
   reminderMin: number | null;
   busyCalendars: string[];
   deadlineCushionHours: number;
+  /** When the morning brief is sent, "HH:MM". Null for never. */
+  morningAt: string | null;
+  /** When the day is closed: "HH:MM", or "work" for when its work ends. Null for never. */
+  eveningAt: string | null;
+  /** When, on a Sunday, the week ahead is laid out. Null for never. */
+  weekAt: string | null;
+  /** Whether to be told when something is slipping. */
+  alerts: boolean;
+}
+
+/** What notifications are set up with. */
+export interface NoticeSetup {
+  /** The server's key, which a browser needs to agree to its messages. */
+  publicKey: string;
+  devices: { id: string; userAgent: string | null; createdAt: number }[];
 }
 
 export interface Task {

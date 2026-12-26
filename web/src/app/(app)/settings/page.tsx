@@ -6,6 +6,7 @@ import { BackupsCard } from "@/components/settings/BackupsCard";
 import { InvitesCard } from "@/components/settings/InvitesCard";
 import { CalendarsCard } from "@/components/settings/CalendarsCard";
 import { GoogleCard } from "@/components/settings/GoogleCard";
+import { NoticesCard } from "@/components/settings/NoticesCard";
 import {
   PlanningCard,
   PlanningFields,
@@ -86,6 +87,7 @@ export default function SettingsPage() {
         {`Last planned ${S.plan.at ? when(S.plan.at, S.now, S.settings.zone) : "never"}.`}
       </p>
       <CalendarsCard state={S} />
+      <NoticesCard state={S} />
       <form id="settings" onSubmit={save}>
         <GoogleCard
           state={S}

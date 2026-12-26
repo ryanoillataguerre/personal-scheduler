@@ -185,3 +185,21 @@ Branch: `feat/days-and-people`. Why: 10 to 12 hour days leave no evening by acci
 - Kinds of day are three fixed ones with editable hours. Making more was left out until someone wants one.
 - Kept time is not written to a calendar yet. It shows in Dayloop only.
 - A long day (to 9 PM) offers no evening. That is on purpose.
+
+---
+
+# Notifications: the brief, the close and what is slipping
+
+Branch: `feat/notices`. Why: nothing told you a day had started, ended or gone wrong unless you opened the app.
+
+- [x] 1. Web Push: a service worker, keys the server makes for itself, devices turned on in Settings
+- [x] 2. Morning brief, close of the day (when that day's work ends), and the week ahead on Sunday
+- [x] 3. Alerts: time with someone at risk, a deadline that won't be met, a calendar account gone quiet, a task that keeps slipping, someone overdue. Three a day at most
+- [x] 4. The Review page answers for unmarked blocks where it lists them
+
+## Review
+
+- Plain rules word everything (`notices/words.ts`), so nothing waits for a model.
+- A message is written down before it is sent and taken back if no device took it: never twice, and tried again after an outage.
+- Checked: a message sent with the real library to a local HTTPS server was signed and could be decrypted with the device's keys. The service worker showed one delivered through Chrome's developer tools and opened its page.
+- Not checked: Apple's and Google's push services, which need a real phone or browser profile. On an iPhone it needs the app on the Home Screen and an https address.

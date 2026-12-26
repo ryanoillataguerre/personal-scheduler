@@ -9,6 +9,7 @@ import server from './server.js';
 import logger from '../utils/logger.js';
 import dbClient from '../utils/prisma.js';
 import AuthService from '../auth/service.js';
+import NoticesService from '../notices/service.js';
 import PlanService from '../plan/service.js';
 import UsersService from '../users/service.js';
 
@@ -96,6 +97,7 @@ process.on('unhandledRejection', (reason) => {
     // cleared out on the way. Once now, then on every tick.
     const plan = new PlanService();
     const auth = new AuthService();
+    const notices = new NoticesService();
     // A slow calendar server can make a round outlast the wait for the next.
     let busy = false;
     const tick = async () => {
@@ -105,6 +107,10 @@ process.on('unhandledRejection', (reason) => {
         .deleteExpired()
         .catch((e) => logger.error('Clearing ended sessions failed:', e));
       await plan.replanAll().catch((e) => logger.error('Replan failed:', e));
+      // After the replan, so that they speak of the plan as it now is.
+      await notices
+        .sendAll()
+        .catch((e) => logger.error('Sending notifications failed:', e));
       busy = false;
     };
     void tick();

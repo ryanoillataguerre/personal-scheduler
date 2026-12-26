@@ -57,6 +57,8 @@ model User {
   pendingEventDeletes PendingEventDelete[]
   blockOutcomes       BlockOutcome[]
   calendarAccounts    CalendarAccount[]
+  devices             Device[]
+  notices             Notice[]
   people              Person[]
 
   @@map("users")
@@ -109,6 +111,15 @@ model UserSettings {
   busyCalendars        String[] @default(["primary"]) @map("busy_calendars")
   // Aim to finish tasks with a deadline this many hours before they are due.
   deadlineCushionHours Int      @default(24) @map("deadline_cushion_hours")
+  // When the morning brief is sent, "HH:MM". Null for never.
+  morningAt            String?  @default("07:30") @map("morning_at")
+  // When the day is closed: "HH:MM", or "work" for when its work hours end.
+  // Null for never.
+  eveningAt            String?  @default("work") @map("evening_at")
+  // When, on a Sunday, the week ahead is laid out. Null for never.
+  weekAt               String?  @default("17:00") @map("week_at")
+  // Whether to be told when something is slipping.
+  alerts               Boolean  @default(true)
   // { weekly, overrides }, validated by hours/hours.ts.
   hours                Json
   // The last PlanInfo: unscheduled, urgent, late, lastMissed.
@@ -387,4 +398,56 @@ model PersonTime {
 
   @@index([personId, start])
   @@map("person_times")
+}
+
+// A browser that agreed to be sent notifications.
+model Device {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  // Where its maker takes messages for it, and the keys to encrypt them with.
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("devices")
+}
+
+enum NoticeKind {
+  // One for each day or week: the brief, the close, the week ahead.
+  Daily
+  // Something is slipping. Only so many a day.
+  Alert
+}
+
+// A notification that was sent. The key says what it was about, so that the
+// same thing is never sent twice.
+model Notice {
+  id     String     @id @default(uuid())
+  userId String     @map("user_id")
+  key    String
+  kind   NoticeKind
+  title  String
+  body   String
+  // The page it opens.
+  url    String
+  at     DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, at])
+  @@map("notices")
+}
+
+// Keys the server made for itself, encrypted: see utils/secrets.ts.
+model ServerKey {
+  name  String @id
+  value String
+
+  @@map("server_keys")
 }
