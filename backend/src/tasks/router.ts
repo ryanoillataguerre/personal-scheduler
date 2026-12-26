@@ -7,6 +7,7 @@ import TasksService from './service.js';
  * Every route answers { data: State }.
  *
  * POST   /tasks
+ * POST   /tasks/many        { tasks } all of them, or none
  * PATCH  /tasks/:id
  * DELETE /tasks/:id
  * POST   /tasks/:id/done
@@ -19,6 +20,11 @@ const router = Router();
 router.post(
   '/',
   change((req, userId) => new TasksService().create(userId, req.body))
+);
+
+router.post(
+  '/many',
+  change((req, userId) => new TasksService().createMany(userId, req.body))
 );
 
 router.patch(

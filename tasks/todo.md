@@ -220,3 +220,18 @@ Branch: `feat/week-fits`. Why: nothing said a week was overfull until deadlines 
 - The server counts as having been off when its last plan is over 30 minutes old. No extra record of uptime is kept.
 - Time planned after the machine is back does not include the held blocks' minutes, so nothing is planned twice.
 - The sum ignores which named block work needs. The per-task reason covers that case.
+
+---
+
+# Tasks from notes
+
+Branch: `feat/notes`. Why: what gets promised in a meeting or an email slips when it has to be typed in again.
+
+- [x] 1. `POST /read/many`: a model lists the tasks in pasted text; each is checked like a single line
+- [x] 2. A list to look over, with other people's tasks unticked, before anything is added
+- [x] 3. `POST /tasks/many`: all of them or none, and one replan
+
+## Review
+
+- No calendar content goes to the model. Only the pasted text and today's date do.
+- Nothing is sent on paste. It takes a tap, with a note on where the text goes.

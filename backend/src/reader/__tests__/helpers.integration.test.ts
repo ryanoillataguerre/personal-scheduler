@@ -84,6 +84,37 @@ test('a line goes to the model and comes back as facts', async () => {
   });
 });
 
+test('notes go to the model and come back as tasks', async () => {
+  process.env.OPENROUTER_API_KEY = 'key-1';
+  const headers = await session();
+  const content = JSON.stringify({
+    tasks: [{ title: 'Send the deck', who: 'Sam' }, { title: 'Book a room' }],
+  });
+  const calls = openRouter(200, { choices: [{ message: { content } }] });
+  const read = (text: unknown) =>
+    api.call('POST', '/read/many', { headers, body: { text } });
+  const res = await read('Sam: deck.\nWe need a room.');
+  assert.equal(res.status, 200);
+  assert.deepEqual(
+    res.body.data.map((t: { title: string; who: string | null }) => [
+      t.title,
+      t.who,
+    ]),
+    [
+      ['Send the deck', 'Sam'],
+      ['Book a room', null],
+    ]
+  );
+  assert.deepEqual(calls[0].body.provider, {
+    require_parameters: true,
+    data_collection: 'deny',
+  });
+  // Too much, or nothing, never leaves the server.
+  assert.equal((await read('x'.repeat(12_001))).status, 400);
+  assert.equal((await read(['x'])).status, 400);
+  assert.equal(calls.length, 1);
+});
+
 test('a model that fails is a 502, and does not pass on why', async () => {
   process.env.OPENROUTER_API_KEY = 'key-1';
   const headers = await session();
@@ -149,7 +180,7 @@ test('a recording reaches the voice container byte for byte', async () => {
 });
 
 test('neither answers without a session', async () => {
-  for (const path of ['/read', '/voice']) {
+  for (const path of ['/read', '/read/many', '/voice']) {
     assert.equal((await api.call('POST', path, { body: {} })).status, 401);
   }
 });

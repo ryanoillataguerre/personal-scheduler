@@ -7,6 +7,7 @@ import { apiClient } from './apiClient';
 import type {
   CalendarUse,
   DayTypeId,
+  FoundTask,
   HabitInput,
   Hours,
   Invite,
@@ -58,10 +59,19 @@ export const helpers = {
   /** What a model makes of a line. */
   read: (text: string) =>
     apiClient.request<ReadFacts>({ method: 'POST', path: '/read', body: { text } }),
+  /** The tasks a model finds in notes, a message or an email. Saves nothing. */
+  readMany: (text: string) =>
+    apiClient.request<FoundTask[]>({
+      method: 'POST',
+      path: '/read/many',
+      body: { text },
+    }),
 };
 
 export const tasks = {
   create: (task: TaskInput) => post('/tasks', task),
+  /** Add several, or none if one is refused. */
+  createMany: (list: TaskInput[]) => post('/tasks/many', { tasks: list }),
   update: (id: string, task: TaskInput) =>
     apiClient.request<State>({ method: 'PATCH', path: `/tasks/${id}`, body: task }),
   remove: (id: string) =>

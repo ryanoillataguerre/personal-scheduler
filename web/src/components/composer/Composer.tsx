@@ -26,7 +26,7 @@ const hasKeyboard = () => window.matchMedia("(pointer: fine)").matches;
  */
 export function Composer() {
   const { state: S, act } = useAppState();
-  const { openTask, openLog } = useUi();
+  const { openTask, openLog, openNotes } = useUi();
   const c = useComposer();
   const line = useRef<HTMLInputElement>(null);
   const { clear, editing } = c;
@@ -86,6 +86,14 @@ export function Composer() {
           type="text"
           value={c.text}
           onChange={(e) => c.setText(e.target.value)}
+          onPaste={(e) => {
+            // A line has no room for several. They go where they can be read.
+            const pasted = e.clipboardData.getData("text/plain");
+            const lines = pasted.split("\n").filter((l) => l.trim());
+            if (!S.helpers.reader || editing || c.text || lines.length < 2) return;
+            e.preventDefault();
+            openNotes(pasted);
+          }}
           placeholder="What needs doing?"
           aria-label={editing ? "Change this task" : "Add a task or an event"}
           autoComplete="off"
@@ -209,6 +217,11 @@ export function Composer() {
         </div>
       ) : (
         <p className="examples">
+          {S.helpers.reader && (
+            <button type="button" onClick={() => openNotes()}>
+              Find tasks in notes
+            </button>
+          )}
           <span>Try</span>
           {EXAMPLES.map((x) => (
             <button

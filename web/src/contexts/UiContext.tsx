@@ -21,6 +21,7 @@ export type OpenSheet =
   | { kind: "mark"; block: Block; task: Task; mode: MarkMode; key: number }
   | { kind: "person"; person: Person | null; key: number }
   | { kind: "kept"; personId: string; time: Kept | null; key: number }
+  | { kind: "notes"; text: string; key: number }
   | null;
 
 // What the screens share that is not from the server, and that has to
@@ -47,6 +48,8 @@ interface UiContextType {
   openPerson: (person: Person | null) => void;
   /** Open time kept for someone, or, with none, the sheet that keeps some. */
   openKept: (personId: string, time: Kept | null) => void;
+  /** Open the sheet that finds tasks in pasted text. */
+  openNotes: (text?: string) => void;
   closeSheet: () => void;
 }
 
@@ -80,6 +83,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const openKept = useCallback((personId: string, time: Kept | null) => {
     setSheet({ kind: "kept", personId, time, key: ++opened.current });
   }, []);
+  const openNotes = useCallback((text = "") => {
+    setSheet({ kind: "notes", text, key: ++opened.current });
+  }, []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
   return (
@@ -97,6 +103,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
         openMark,
         openPerson,
         openKept,
+        openNotes,
         closeSheet,
       }}
     >

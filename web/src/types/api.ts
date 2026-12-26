@@ -197,6 +197,12 @@ export interface ReadFacts {
   fixedAt: string | null;
 }
 
+/** A task a model found in pasted text. */
+export interface FoundTask extends ReadFacts {
+  /** Who the text gives it to, by name. Null for you, or nobody. */
+  who: string | null;
+}
+
 export interface CalendarInfo {
   id: string;
   name: string;
