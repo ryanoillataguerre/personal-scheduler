@@ -1,4 +1,4 @@
-/* Color says what kind of thing something is: work, a habit, or an alarm.
+/* Color says what kind of thing something is: work, a habit, a person, or an alarm.
    Everything else is ink on white. */
 :root {
   --paper: #FFFFFF;
@@ -8,6 +8,7 @@
   --line: #E1E4EA;
   --work: #2456E6;
   --habit: #0B7A5C;
+  --people: #A83279;
   --p1: #C0271F;
   --p2: #14171F;
   --p3: #2456E6;
@@ -30,6 +31,7 @@
     --line: #2F343D;
     --work: #7F9FFF;
     --habit: #4FC7A1;
+    --people: #F08CC4;
     --p1: #FF8A80;
     --p2: #ECEEF3;
     --p3: #7F9FFF;
@@ -425,6 +427,26 @@ body:has(.home) > main { flex: 1; width: 100%; min-height: 0; }
   display: block; margin-top: 0.2rem; padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--surface); box-shadow: inset 3px 0 0 var(--cal, var(--muted));
   color: var(--ink); font-size: 0.75rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* Time kept for someone: the one color that is neither work nor a habit. */
+.piece.kept { --c: var(--people); background: color-mix(in srgb, var(--c) 20%, var(--paper)); }
+.piece.kept.clash { box-shadow: inset 0 0 0 2px var(--p1); }
+.grid h3 select {
+  display: block; width: auto; min-height: 1.75rem; margin: 0.15rem 0 0 -0.35rem; padding: 0 1.4rem 0 0.35rem; border: 0; border-radius: 6px;
+  font-size: 0.8125rem; font-weight: 500; color: var(--muted); background-color: transparent;
+}
+.grid h3 select:hover { background-color: var(--surface); }
+.daytype { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; padding: 0.25rem 0; border-top: 1px solid var(--line); }
+.daytype:first-child { border-top: 0; }
+.daytype > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.daytype > div { display: flex; gap: 0.25rem; }
+.daytype .pick { margin: 0; font-weight: 400; }
+.daytype .pick span { padding: 0 0.6rem; min-height: 2.5rem; display: grid; place-items: center; }
+.daysum { margin: 0.6rem 0 0; }
+.inline { border: 0; background: none; padding: 0; font-weight: 600; text-decoration: underline; }
+.person { display: flex; gap: 6px; margin: 0 0 6px; }
+.person > .task { flex: 1; min-width: 0; margin: 0; grid-template-columns: 1fr; }
+.slotlist { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
+.slotlist .btn { text-align: left; border-radius: 10px; font-weight: 500; }
 .calrow { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; border-top: 1px solid var(--line); }
 .calrow > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .calrow > i { flex: none; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--cal, var(--muted)); }
@@ -441,7 +463,7 @@ body:has(.home) > main { flex: 1; width: 100%; min-height: 0; }
     position: fixed; inset: auto 0 0; z-index: 20; margin: 0; gap: 0; background: var(--paper); border-top: 1px solid var(--line);
     padding: 0 max(0.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.25rem, env(safe-area-inset-left));
   }
-  .pages a { flex: 1; justify-content: center; min-height: 3.25rem; padding: 0; font-size: 0.875rem; }
+  .pages a { flex: 1 1 auto; justify-content: center; min-height: 3.25rem; padding: 0; font-size: 0.8125rem; }
   body:has(.home) { display: block; height: auto; }
   .examples button:nth-of-type(n + 3) { display: none; }
   .home { display: flex; flex-direction: column; height: auto; }

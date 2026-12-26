@@ -19,6 +19,7 @@ const block = (taskId: string, start: string, end: string, status: Block['status
 const state = (tasks: Task[], blocks: Block[], busy: [string, string][] = [], events: CalendarEvent[] = []) =>
   ({
     events,
+    kept: [],
     now: NOW,
     tasks,
     blocks,
@@ -49,6 +50,15 @@ describe('planDays', () => {
     expect(planDays(S)[0].items.map((i) => [i.block!.taskId, i.lane, i.lanes])).toEqual([
       ['a', 0, 2], ['b', 1, 2], ['c', 0, 1],
     ]);
+  });
+  test('time kept for someone is on its day, weekend or not', () => {
+    const kept = {
+      id: 'k', personId: 'p', name: 'Sam', clash: null,
+      start: at('2026-12-26T14:00'), end: at('2026-12-26T17:00'),
+    };
+    const days = planDays({ ...state([], []), kept: [kept] });
+    const day = days.find((d) => d.date === '2026-12-26')!;
+    expect(day.items.map((i) => [i.kept?.name, i.a, i.b])).toEqual([['Sam', 840, 1020]]);
   });
   test('splits busy time that runs past midnight across its days', () => {
     const S = state([], [], [['2026-12-24T22:00', '2026-12-25T02:00']]);

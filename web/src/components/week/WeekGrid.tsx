@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useComposer } from "@/contexts/ComposerContext";
+import { DayTypeSelect } from "@/components/hours/DayTypes";
 import { useUi } from "@/contexts/UiContext";
 import { withPreview } from "@/lib/draft";
 import {
@@ -35,7 +36,7 @@ const ONE_LINE = 50;
  */
 export function WeekGrid({ state }: { state: State }) {
   const { preview, edit } = useComposer();
-  const { openBlock } = useUi();
+  const { openBlock, openKept } = useUi();
   const narrow = useNarrow();
   const [first, setFirst] = useState(0);
 
@@ -97,6 +98,22 @@ export function WeekGrid({ state }: { state: State }) {
             <b>{event.title}</b>
             {!short && <span>{clockText(hhmm(i.a))}</span>}
           </div>
+        </div>
+      );
+    }
+    if (i.kept) {
+      const { kept } = i;
+      return (
+        <div key={i.key} className="slot" style={style}>
+          <button
+            type="button"
+            className={`piece kept ${kept.clash ? "clash" : ""} ${short ? "short" : ""}`}
+            title={`Kept for ${kept.name}, ${time}`}
+            onClick={() => openKept(kept.personId, kept)}
+          >
+            <b>{kept.name}</b>
+            {!short && <span>{clockText(hhmm(i.a))}</span>}
+          </button>
         </div>
       );
     }
@@ -172,6 +189,7 @@ export function WeekGrid({ state }: { state: State }) {
           return (
             <h3 key={d.date} className={d.date === today ? "today" : ""}>
               {name} <span>{Number(d.date.slice(8))}</span>
+              <DayTypeSelect state={S} date={d.date} />
               {d.allDay.map((e) => {
                 const color = calendars.get(e.calendarId)?.color;
                 return (

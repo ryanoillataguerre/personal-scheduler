@@ -20,7 +20,54 @@ export interface Hours {
   weekly: Record<string, HourRange[]>;
   /** Specific dates ("YYYY-MM-DD") that replace the default. [] is a day off. */
   overrides: Record<string, HourRange[]>;
+  /** Kinds of day, each with its own hours, to set a date to with one tap. */
+  types?: DayType[];
+  /** Dates ("YYYY-MM-DD") set to one of those, by its id. One-off hours win over it. */
+  days?: Record<string, string>;
 }
+
+/** A kind of day. Its hours can be changed; which kinds there are cannot. */
+export interface DayType {
+  id: DayTypeId;
+  name: string;
+  ranges: HourRange[];
+}
+
+export const DAY_TYPE_IDS = ['short', 'long', 'off'] as const;
+export type DayTypeId = (typeof DAY_TYPE_IDS)[number];
+
+/** A little time on a work day for one thing of your own, and nothing else. */
+const OWN_TIME: HourRange = {
+  start: '08:30',
+  end: '09:00',
+  name: 'personal',
+  strict: true,
+};
+
+/** What the kinds of day are until they are changed on the Hours page. */
+export const DEFAULT_TYPES: DayType[] = [
+  {
+    id: 'short',
+    name: 'Short',
+    ranges: [
+      OWN_TIME,
+      { start: '09:00', end: '19:00', name: null, strict: false, freeMin: 60 },
+    ],
+  },
+  {
+    id: 'long',
+    name: 'Long',
+    ranges: [
+      OWN_TIME,
+      { start: '09:00', end: '21:00', name: null, strict: false, freeMin: 90 },
+    ],
+  },
+  {
+    id: 'off',
+    name: 'Off',
+    ranges: [{ start: '10:00', end: '13:00', name: 'personal', strict: true }],
+  },
+];
 
 export const DEFAULT_HOURS: Hours = {
   weekly: {
@@ -93,7 +140,55 @@ export function upgradeHours(stored: Hours): Hours {
     Object.fromEntries(
       Object.entries(days ?? {}).map(([k, list]) => [k, fix(list ?? [])])
     );
-  return { weekly: map(stored.weekly), overrides: map(stored.overrides) };
+  return {
+    weekly: map(stored.weekly),
+    overrides: map(stored.overrides),
+    types: stored.types ?? DEFAULT_TYPES,
+    days: stored.days ?? {},
+  };
+}
+
+/** Read the kinds of day as sent by the app: all of them, or none. */
+function parseTypes(raw: unknown): DayType[] {
+  const list = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
+  return DAY_TYPE_IDS.map((id, i) => {
+    const sent = list.find((t) => t?.id === id);
+    if (!sent || !Array.isArray(sent.ranges)) {
+      throw new Error('Each kind of day needs its hours.');
+    }
+    const name = String(sent.name ?? '')
+      .trim()
+      .slice(0, 20);
+    return {
+      id,
+      name: name || DEFAULT_TYPES[i].name,
+      ranges: sent.ranges.map(parseRange),
+    };
+  });
+}
+
+/** The hours of a date: its one-off hours, else its kind of day, else its weekday's. */
+export const rangesOn = (hours: Hours, date: string): HourRange[] =>
+  hours.overrides[date] ??
+  hours.types?.find((t) => t.id === hours.days?.[date])?.ranges ??
+  hours.weekly[String(DateTime.fromISO(date).weekday)] ??
+  [];
+
+/** Set a date to a kind of day, or back to its usual hours with null. */
+export function withDay(
+  hours: Hours,
+  date: string,
+  type: DayTypeId | null
+): Hours {
+  const overrides = { ...hours.overrides };
+  const days = { ...hours.days };
+  delete overrides[date];
+  delete days[date];
+  return {
+    ...hours,
+    overrides,
+    days: type ? { ...days, [date]: type } : days,
+  };
 }
 
 /** Validate and normalize hours coming from the client. Throws on bad input. */
@@ -112,16 +207,23 @@ export function parseHours(raw: unknown): Hours {
       throw new Error(`Dates must be YYYY-MM-DD, got "${date}"`);
     overrides[date] = Array.isArray(list) ? list.map(parseRange) : [];
   }
-  return { weekly, overrides };
+  return {
+    weekly,
+    overrides,
+    ...(o.types === undefined ? {} : { types: parseTypes(o.types) }),
+  };
 }
 
-/** Drop overrides for dates that have passed so the list does not grow forever. */
+/** Drop what is set for dates that have passed so the lists do not grow forever. */
 export function pruneOverrides(hours: Hours, now: number, zone: string): Hours {
   const today = DateTime.fromMillis(now, { zone }).toISODate()!;
-  const overrides: Record<string, HourRange[]> = {};
-  for (const [date, list] of Object.entries(hours.overrides))
-    if (date >= today) overrides[date] = list;
-  return { weekly: hours.weekly, overrides };
+  const ahead = <T>(dates: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(dates).filter(([d]) => d >= today));
+  return {
+    ...hours,
+    overrides: ahead(hours.overrides),
+    ...(hours.days ? { days: ahead(hours.days) } : {}),
+  };
 }
 
 /** Expand hours into concrete windows for `days` days starting today. */
@@ -136,8 +238,7 @@ export function expandWindows(
   for (let i = 0; i < days; i++) {
     const day = today.plus({ days: i });
     const date = day.toISODate()!;
-    const ranges =
-      hours.overrides[date] ?? hours.weekly[String(day.weekday)] ?? [];
+    const ranges = rangesOn(hours, date);
     for (const r of ranges) {
       const [sh, sm] = r.start.split(':').map(Number);
       const [eh, em] = r.end.split(':').map(Number);

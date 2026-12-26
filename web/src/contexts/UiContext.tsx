@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { LogTarget } from "@/lib/log";
 import type { MarkMode } from "@/lib/mark";
-import type { Block, Habit, Hours, Task, TaskInput } from "@/types/api";
+import type { Block, Habit, Hours, Kept, Person, Task, TaskInput } from "@/types/api";
 
 /** The sheet that is open, if any. `null` inside means a new task or habit. */
 export type OpenSheet =
@@ -19,6 +19,8 @@ export type OpenSheet =
   | { kind: "habit"; habit: Habit | null; key: number }
   | { kind: "log"; target: LogTarget; key: number }
   | { kind: "mark"; block: Block; task: Task; mode: MarkMode; key: number }
+  | { kind: "person"; person: Person | null; key: number }
+  | { kind: "kept"; personId: string; time: Kept | null; key: number }
   | null;
 
 // What the screens share that is not from the server, and that has to
@@ -41,6 +43,10 @@ interface UiContextType {
   openLog: (target: LogTarget) => void;
   /** Open the sheet that asks how a block on the plan went. */
   openMark: (block: Block, task: Task, mode: MarkMode) => void;
+  /** Open the sheet for someone, or for someone new. */
+  openPerson: (person: Person | null) => void;
+  /** Open time kept for someone, or, with none, the sheet that keeps some. */
+  openKept: (personId: string, time: Kept | null) => void;
   closeSheet: () => void;
 }
 
@@ -68,6 +74,12 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const openMark = useCallback((block: Block, task: Task, mode: MarkMode) => {
     setSheet({ kind: "mark", block, task, mode, key: ++opened.current });
   }, []);
+  const openPerson = useCallback((person: Person | null) => {
+    setSheet({ kind: "person", person, key: ++opened.current });
+  }, []);
+  const openKept = useCallback((personId: string, time: Kept | null) => {
+    setSheet({ kind: "kept", personId, time, key: ++opened.current });
+  }, []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
   return (
@@ -83,6 +95,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
         openHabit,
         openLog,
         openMark,
+        openPerson,
+        openKept,
         closeSheet,
       }}
     >

@@ -5,6 +5,7 @@ import GoogleService, { CalendarInfo } from '../google/service.js';
 import HabitsService from '../habits/service.js';
 import { toHabitDto } from '../habits/types.js';
 import { Hours, upgradeHours } from '../hours/hours.js';
+import PeopleService from '../people/service.js';
 import { EMPTY_PLAN, PlanInfo } from '../plan/types.js';
 import ReaderService from '../reader/service.js';
 import SettingsService, { toSettings } from '../settings/service.js';
@@ -121,6 +122,7 @@ class StateService {
         dayStart.getTime(),
         dayStart.getTime() + settings.horizonDays * DAY
       ),
+      ...(await new PeopleService(this.db).overview(userId, now)),
       helpers: {
         voice: VoiceService.configured(),
         reader: ReaderService.configured(),

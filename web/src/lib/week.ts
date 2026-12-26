@@ -1,7 +1,7 @@
 // The week on the main screen: which days to show, and where each thing on
 // them goes. Pure functions of the state, so they can be tested without a
 // browser.
-import type { Block, CalendarEvent, State, Task } from '@/types/api';
+import type { Block, CalendarEvent, Kept, State, Task } from '@/types/api';
 import { dayKey, minuteOfDay, rangesOn, type WeekRange } from './format';
 import { addDays } from './parse';
 
@@ -15,6 +15,8 @@ export interface Item {
   task: Task | null;
   /** What a calendar has there, when its events are read and not only its busy time. */
   event: CalendarEvent | null;
+  /** Time kept for someone. */
+  kept: Kept | null;
   /** Side by side with what it overlaps: which column, and of how many. */
   lane: number;
   lanes: number;
@@ -27,6 +29,8 @@ export interface Day {
   /** What goes on all day, shown above the hours. */
   allDay: CalendarEvent[];
 }
+
+const NOTHING = { block: null, task: null, event: null, kept: null, lane: 0, lanes: 1 };
 
 /** The part of a stretch of time that falls on a date, in minutes since midnight. */
 function onDay(
@@ -90,7 +94,7 @@ function setLanes(items: Item[]): void {
 export function planDays(
   S: Pick<
     State,
-    'now' | 'settings' | 'hours' | 'blocks' | 'tasks' | 'plan' | 'events'
+    'now' | 'settings' | 'hours' | 'blocks' | 'tasks' | 'plan' | 'events' | 'kept'
   >
 ): Day[] {
   const zone = S.settings.zone;
@@ -110,7 +114,11 @@ export function planDays(
     for (const block of S.blocks) {
       const task = tasks.get(block.taskId);
       const at = task && onDay(block, date, zone);
-      if (at) items.push({ key: block.id, ...at, block, task, event: null, lane: 0, lanes: 1 });
+      if (at) items.push({ ...NOTHING, key: block.id, ...at, block, task });
+    }
+    for (const kept of S.kept) {
+      const at = onDay(kept, date, zone);
+      if (at) items.push({ ...NOTHING, key: kept.id, ...at, kept });
     }
     const allDay: CalendarEvent[] = [];
     for (const event of S.events) {
@@ -118,25 +126,17 @@ export function planDays(
       if (!at) continue;
       if (event.allDay) allDay.push(event);
       else
-        items.push({ key: event.id, ...at, block: null, task: null, event, lane: 0, lanes: 1 });
+        items.push({ ...NOTHING, key: event.id, ...at, event });
     }
     for (const busy of busyTime) {
       const at = onDay(busy, date, zone);
       if (at)
-        items.push({
-          key: `busy-${busy.start}`,
-          ...at,
-          block: null,
-          task: null,
-          event: null,
-          lane: 0,
-          lanes: 1,
-        });
+        items.push({ ...NOTHING, key: `busy-${busy.start}`, ...at });
     }
     items.sort((x, y) => x.a - y.a || y.b - x.b);
     setLanes(items);
     const hours = rangesOn(S.hours, date);
-    if (date === today || hours.length || items.some((i) => i.block || i.event)) {
+    if (date === today || hours.length || items.some((i) => i.block || i.event || i.kept)) {
       days.push({ date, hours, items, allDay });
     }
   }
@@ -148,7 +148,7 @@ export function hourSpan(days: Day[], nowMinute: number | null): [number, number
   const spans = [
     ...days.flatMap((d) => d.hours),
     // An all-day event would stretch the day to midnight for no reason.
-    ...days.flatMap((d) => d.items.filter((i) => i.block || i.event || i.b - i.a < 720)),
+    ...days.flatMap((d) => d.items.filter((i) => i.block || i.event || i.kept || i.b - i.a < 720)),
   ];
   if (nowMinute !== null) spans.push({ a: nowMinute, b: nowMinute } as WeekRange);
   if (!spans.length) return [8, 18];

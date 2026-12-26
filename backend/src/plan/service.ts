@@ -8,6 +8,7 @@ import GoogleService from '../google/service.js';
 import { habitDays } from '../habits/periods.js';
 import HabitsService from '../habits/service.js';
 import { expandWindows, Hours, upgradeHours } from '../hours/hours.js';
+import PeopleService from '../people/service.js';
 import {
   gapEnd,
   merged,
@@ -255,6 +256,8 @@ class PlanService {
         const blocked: Interval[] = [
           ...busy,
           ...events,
+          // Time kept for people. Work does not get to have it.
+          ...(await new PeopleService(tx).kept(userId, now, horizonEnd)),
           ...pinned.map((b) => ({
             start: b.start.getTime(),
             end: gapEnd(b.end.getTime(), s.bufferMin * MIN, windows),

@@ -2,6 +2,8 @@
 
 import { HabitSheet } from "@/components/habits/HabitSheet";
 import { LogSheet } from "@/components/log/LogSheet";
+import { KeptSheet } from "@/components/people/KeptSheet";
+import { PersonSheet } from "@/components/people/PersonSheet";
 import { BlockSheet } from "@/components/plan/BlockSheet";
 import { MarkSheet } from "@/components/plan/MarkSheet";
 import { TaskSheet } from "@/components/tasks/TaskSheet";
@@ -26,6 +28,10 @@ export function Sheets() {
         <BlockSheet block={sheet.block} task={sheet.task} state={state} />
       ) : sheet.kind === "habit" ? (
         <HabitSheet habit={sheet.habit} state={state} />
+      ) : sheet.kind === "person" ? (
+        <PersonSheet person={sheet.person} />
+      ) : sheet.kind === "kept" ? (
+        <KeptSheet personId={sheet.personId} time={sheet.time} state={state} />
       ) : sheet.kind === "mark" ? (
         <MarkSheet
           block={sheet.block}

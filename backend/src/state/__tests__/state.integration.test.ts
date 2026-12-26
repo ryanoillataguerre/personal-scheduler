@@ -79,7 +79,12 @@ test("a user's state holds their own data in the shape the app expects", async (
   assert.deepEqual(s.plan.unscheduled, [{ taskId, minutes: 60 }]);
   assert.equal(s.plan.at, NOW);
   assert.equal(s.settings.horizonDays, 14);
-  assert.deepEqual(Object.keys(s.hours), ['weekly', 'overrides']);
+  assert.deepEqual(Object.keys(s.hours), [
+    'weekly',
+    'overrides',
+    'types',
+    'days',
+  ]);
   assert.equal(s.google.connected, false);
 
   // Nothing of the other user's is in it.

@@ -166,3 +166,22 @@ Branch: `fix/visible-navigation`. Reported by Ryan: no way to get to the tasks, 
 
 - Cause: the pages were behind a small "Menu" button, and on a phone the task list was 750px down, under the whole day.
 - Lint, tests and build pass. Checked in Chrome at laptop and phone size. Not in Safari.
+
+---
+
+# Day types, and time kept for people
+
+Branch: `feat/days-and-people`. Why: 10 to 12 hour days leave no evening by accident. The week starts from how long each day is and who gets time, and work goes around that.
+
+- [x] 1. Kinds of day (Short, Long, Off), each with its own hours, set for a date with one tap on the Hours page or above its column in the week
+- [x] 2. People: a name, how often, how long. A calendar event with the name in its title counts, and so does one tap on Seen
+- [x] 3. Time kept for someone: never planned over, moves only within its week
+- [x] 4. Place them: finds the open evenings and weekend afternoons for everyone short of a time
+- [x] 5. A calendar event that runs into kept time is a notice with a Move button
+
+## Review
+
+- One-off hours win over a kind of day, and picking a kind of day replaces them. Saving the Hours page never changes which kinds were picked.
+- Kinds of day are three fixed ones with editable hours. Making more was left out until someone wants one.
+- Kept time is not written to a calendar yet. It shows in Dayloop only.
+- A long day (to 9 PM) offers no evening. That is on purpose.

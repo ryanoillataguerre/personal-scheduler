@@ -21,6 +21,7 @@ export const blockNames = (hours: Hours): string[] =>
       [
         ...Object.values(hours.weekly).flat(),
         ...Object.values(hours.overrides).flat(),
+        ...(hours.types ?? []).flatMap((t) => t.ranges),
       ]
         .map((r) => r.name)
         .filter((n): n is string => !!n)

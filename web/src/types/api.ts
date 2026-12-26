@@ -21,6 +21,18 @@ export interface Hours {
   weekly: Record<string, HourRange[]>;
   /** Specific dates ("YYYY-MM-DD") that replace the default. [] is a day off. */
   overrides: Record<string, HourRange[]>;
+  /** The kinds of day, each with its own hours. The server always sends them. */
+  types?: DayType[];
+  /** Dates set to one of those, by its id. One-off hours win over it. */
+  days?: Record<string, DayTypeId>;
+}
+
+export type DayTypeId = 'short' | 'long' | 'off';
+
+export interface DayType {
+  id: DayTypeId;
+  name: string;
+  ranges: HourRange[];
 }
 
 export interface Settings {
@@ -186,6 +198,39 @@ export interface CalendarEvent {
   blocks: boolean;
 }
 
+/** What the sheet for someone sends. */
+export interface PersonInput {
+  name: string;
+  /** Times a week, when `weeks` is 1. */
+  times: number;
+  /** Once every this many weeks. */
+  weeks: number;
+  sessionMin: number;
+}
+
+/** Someone to keep up with, and how things stand. */
+export interface Person extends PersonInput {
+  id: string;
+  lastAt: number | null;
+  nextAt: number | null;
+  /** Times still to find room for: this week, and next. */
+  missing: [number, number];
+  /** For someone every few weeks: when the next time is due. */
+  dueAt: number | null;
+  overdue: boolean;
+}
+
+/** Time kept for someone. Work is never planned over it. */
+export interface Kept {
+  id: string;
+  personId: string;
+  name: string;
+  start: number;
+  end: number;
+  /** The calendar event that runs into it, if one does. */
+  clash: string | null;
+}
+
 export interface BackupStatus {
   last: { file: string; at: number; bytes: number } | null;
   keep: number;
@@ -221,6 +266,9 @@ export interface State {
   accounts: CalendarAccount[];
   /** From today to the end of the plan, in time order. */
   events: CalendarEvent[];
+  people: Person[];
+  /** From the start of this week on, in time order. */
+  kept: Kept[];
   /** What the server can help with when adding a task. */
   helpers: { voice: boolean; reader: boolean };
   /** Null unless you are the owner of the server. */
