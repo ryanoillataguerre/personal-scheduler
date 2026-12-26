@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAppState } from "@/contexts/StateContext";
-import { useComposer } from "@/contexts/ComposerContext";
+import { useDraft } from "@/contexts/ComposerContext";
 import { api } from "@/lib/endpoints";
 import { dur } from "@/lib/format";
 import type { State, Task } from "@/types/api";
@@ -10,7 +10,7 @@ import type { State, Task } from "@/types/api";
 /** A task that keeps coming off the plan, and what could be done about it. */
 export function StuckNotice({ task: t }: { task: Task }) {
   const { act } = useAppState();
-  const { edit } = useComposer();
+  const { edit } = useDraft();
   const [busy, setBusy] = useState(false);
   const run = async (change: () => Promise<State>, done: string) => {
     setBusy(true);

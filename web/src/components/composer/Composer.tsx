@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, FormEvent } from "react";
+import { useEffect, useMemo, useRef, FormEvent } from "react";
 import { VoiceButton } from "@/components/composer/VoiceButton";
 import { useAppState } from "@/contexts/StateContext";
 import { useComposer } from "@/contexts/ComposerContext";
@@ -29,8 +29,12 @@ export function Composer() {
   const { openTask, openLog, openNotes } = useUi();
   const c = useComposer();
   const line = useRef<HTMLInputElement>(null);
-  const { clear, editing } = c;
+  const { clear, editing, preview } = c;
   const loaded = S !== null;
+  const land = useMemo(
+    () => (S && preview ? landing(S, preview) : null),
+    [S, preview]
+  );
 
   useEffect(() => {
     if (loaded && hasKeyboard()) line.current?.focus();
@@ -64,7 +68,6 @@ export function Composer() {
 
   const { input } = c;
   const today = dayKey(S.now, S.settings.zone);
-  const land = c.preview ? landing(S, c.preview) : null;
   const lengths = input
     ? [...new Set([...LENGTHS, input.durationMin])].sort((a, b) => a - b)
     : [];
@@ -167,7 +170,7 @@ export function Composer() {
             <span className="fact" key={t}>{`#${t}`}</span>
           ))}
           {c.reading && <span className="reading">Reading…</span>}
-          <p className={`lands ${land?.warn || c.problem ? "warn" : ""}`} role="status">
+          <p className={`lands ${land?.warn || c.problem ? "warn" : ""} ${c.outdated ? "outdated" : ""}`} role="status">
             <b>{c.problem ?? land?.text}</b>
             {land && !c.problem && land.detail && ` ${land.detail}`}
           </p>

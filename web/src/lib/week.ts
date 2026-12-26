@@ -32,21 +32,40 @@ export interface Day {
 
 const NOTHING = { block: null, task: null, event: null, kept: null, lane: 0, lanes: 1 };
 
-/** The part of a stretch of time that falls on a date, in minutes since midnight. */
-function onDay(
-  s: { start: number; end: number },
-  date: string,
-  zone: string
-): { a: number; b: number } | null {
-  const from = dayKey(s.start, zone);
-  // One that ends at midnight ends on the day before.
-  const to = dayKey(s.end - 1, zone);
-  if (s.end <= s.start || to < date || from > date) return null;
-  return {
-    a: from < date ? 0 : minuteOfDay(s.start, zone),
-    b: to > date ? 1440 : minuteOfDay(s.end - 1, zone) + 1,
-  };
+/** A stretch of time as dates and minutes since midnight, at both ends. */
+interface Span {
+  from: string;
+  to: string;
+  a: number;
+  b: number;
 }
+
+/**
+ * Work out where each stretch of time falls, once for all the days it is then
+ * looked for on. Reading a clock in a time zone is the slow part of this.
+ */
+const spans = <T extends { start: number; end: number }>(
+  list: T[],
+  zone: string
+): { it: T; span: Span }[] =>
+  list
+    .filter((s) => s.end > s.start)
+    .map((it) => ({
+      it,
+      span: {
+        from: dayKey(it.start, zone),
+        // One that ends at midnight ends on the day before.
+        to: dayKey(it.end - 1, zone),
+        a: minuteOfDay(it.start, zone),
+        b: minuteOfDay(it.end - 1, zone) + 1,
+      },
+    }));
+
+/** The part of it that falls on a date, in minutes since midnight. */
+const onDay = (s: Span, date: string): { a: number; b: number } | null =>
+  s.to < date || s.from > date
+    ? null
+    : { a: s.from < date ? 0 : s.a, b: s.to > date ? 1440 : s.b };
 
 /** The parts of these stretches of time that no event accounts for. */
 export function unexplained(
@@ -108,28 +127,31 @@ export function planDays(
     addDays(today, S.settings.horizonDays - 1)
   );
   const days: Day[] = [];
-  const busyTime = unexplained(S.plan.busy, S.events);
+  const blocks = spans(S.blocks, zone);
+  const keptTime = spans(S.kept, zone);
+  const events = spans(S.events, zone);
+  const busyTime = spans(unexplained(S.plan.busy, S.events), zone);
   for (let date = today; date <= last; date = addDays(date, 1)) {
     const items: Item[] = [];
-    for (const block of S.blocks) {
+    for (const { it: block, span } of blocks) {
       const task = tasks.get(block.taskId);
-      const at = task && onDay(block, date, zone);
+      const at = task && onDay(span, date);
       if (at) items.push({ ...NOTHING, key: block.id, ...at, block, task });
     }
-    for (const kept of S.kept) {
-      const at = onDay(kept, date, zone);
+    for (const { it: kept, span } of keptTime) {
+      const at = onDay(span, date);
       if (at) items.push({ ...NOTHING, key: kept.id, ...at, kept });
     }
     const allDay: CalendarEvent[] = [];
-    for (const event of S.events) {
-      const at = onDay(event, date, zone);
+    for (const { it: event, span } of events) {
+      const at = onDay(span, date);
       if (!at) continue;
       if (event.allDay) allDay.push(event);
       else
         items.push({ ...NOTHING, key: event.id, ...at, event });
     }
-    for (const busy of busyTime) {
-      const at = onDay(busy, date, zone);
+    for (const { it: busy, span } of busyTime) {
+      const at = onDay(span, date);
       if (at)
         items.push({ ...NOTHING, key: `busy-${busy.start}`, ...at });
     }

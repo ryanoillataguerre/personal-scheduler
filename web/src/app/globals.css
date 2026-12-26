@@ -334,6 +334,7 @@ code { font-family: ui-monospace, Menlo, monospace; font-size: 0.875em; overflow
 .facts select.set, .fact { color: var(--ink); border-color: var(--ink); font-weight: 600; }
 .fact { display: inline-flex; align-items: center; }
 .lands { margin: 0 0 0 0.35rem; color: var(--muted); }
+.lands.outdated { opacity: 0.45; }
 .lands b { color: var(--ink); font-weight: 600; }
 .lands.warn, .lands.warn b { color: var(--p1); font-weight: 600; }
 .also { display: inline-flex; margin-left: auto; }

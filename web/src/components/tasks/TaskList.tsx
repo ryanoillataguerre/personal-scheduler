@@ -2,7 +2,7 @@
 
 import { TagFilterBar } from "@/components/ui/TagFilterBar";
 import { useAppState } from "@/contexts/StateContext";
-import { useComposer } from "@/contexts/ComposerContext";
+import { useDraft } from "@/contexts/ComposerContext";
 import { useUi } from "@/contexts/UiContext";
 import { api } from "@/lib/endpoints";
 import { dayName, dur, plural, PRIORITY, shortDate, when } from "@/lib/format";
@@ -13,7 +13,7 @@ import type { State, Task } from "@/types/api";
 /** Everything still to do, most important first, and what was finished this week. */
 export function TaskList({ state: S }: { state: State }) {
   const { act, toast } = useAppState();
-  const { edit, editing } = useComposer();
+  const { edit, editing } = useDraft();
   const { tagFilter } = useUi();
   const zone = S.settings.zone;
   const mine = S.tasks.filter((t) => !t.habitId && !t.fixedAt);

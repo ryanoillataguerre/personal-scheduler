@@ -1,3 +1,22 @@
+# Typing in the line is slow
+
+Branch: `fix/typing-lag`.
+
+- [x] 1. Measure it: the built app, a real backend, 168 made-up calendar events and 40 tasks
+- [x] 2. Letters redraw the line only, not the week and the task list
+- [x] 3. Drawing the week: one clock formatter of each kind, and each event placed once
+- [x] 4. Ask for the preview 0.6 s after the last letter. Chips and opened tasks do not wait
+
+## Review
+
+- Before: 443 ms from a letter to the screen in the middle case, 2.8 s at worst, 10 previews while typing one line. After: 5 ms, 70 ms at worst, none.
+- With the processor slowed 6 times: 28 ms in the middle case.
+- Enter to "Added", 0.2 s after the last letter: 1.5 s before, 0.2 s after. The server was never the slow part (a preview takes 0.06 s).
+- `planDays` gave the same result as before on the same data, in four time zones.
+- Not verified here: Safari, and the size of a real set of calendars.
+
+---
+
 # Every calendar in one week
 
 Plan: `docs/plans/2026-12-24-feat-one-line-multi-calendar-plan.md`, the reading half of steps 2 and 3. Branch: `feat/all-calendars`.

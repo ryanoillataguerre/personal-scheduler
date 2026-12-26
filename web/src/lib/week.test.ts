@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { Block, CalendarEvent, State, Task } from '@/types/api';
 import { hourSpan, openTasks, planDays, unexplained, waitingNow } from './week';
 
@@ -50,6 +50,20 @@ describe('planDays', () => {
     expect(planDays(S)[0].items.map((i) => [i.block!.taskId, i.lane, i.lanes])).toEqual([
       ['a', 0, 2], ['b', 1, 2], ['c', 0, 1],
     ]);
+  });
+  test('a month of events does not make a clock for each one', () => {
+    // Making them was most of the work of drawing the week.
+    const events = Array.from({ length: 300 }, (_, i) => ({
+      id: `e${i}`, calendarId: 'c', title: 'Call', allDay: false, blocks: true,
+      start: NOW + i * 1_800_000, end: NOW + (i + 1) * 1_800_000,
+    }));
+    const made = vi.spyOn(Intl, 'DateTimeFormat');
+    try {
+      planDays(state([], [], [], events));
+      expect(made.mock.calls.length).toBeLessThan(5);
+    } finally {
+      made.mockRestore();
+    }
   });
   test('time kept for someone is on its day, weekend or not', () => {
     const kept = {
