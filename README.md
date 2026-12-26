@@ -19,7 +19,7 @@ The Hours page opens with a picture of the current week: one column per day, eac
 
 The screen has three parts: the line at the top, the open tasks on the left (most important first) and the days ahead. Links to Tasks, Habits, People, Hours, Review and Settings are always in sight: along the top on a computer, along the bottom on a phone. **Tasks** is the same list with the screen to itself, and the line works there too.
 
-Type what needs doing, with whatever you know about it, and press Enter. While you type, the week shows the plan with it already in, and the line says when it lands and what it moves. Nothing is saved until Enter. The length, deadline and priority it read appear as buttons you can change.
+Type what needs doing, with whatever you know about it, and press Enter. When you stop typing, the week shows the plan with it already in, and the line says when it lands and what it moves. Nothing is saved until Enter. The length, deadline and priority it read appear as buttons you can change.
 
 | You type | It reads |
 | --- | --- |
