@@ -23,7 +23,10 @@ function backend(...answers: [number, unknown][]) {
         url,
         method: init.method ?? 'GET',
         headers: init.headers as Record<string, string>,
-        body: init.body as string | undefined,
+        body:
+          init.body instanceof ArrayBuffer
+            ? new TextDecoder().decode(init.body)
+            : (init.body as string | undefined),
       });
       const [status, body] = answers.shift() ?? [500, {}];
       return new Response(JSON.stringify(body), { status });

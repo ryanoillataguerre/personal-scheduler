@@ -61,6 +61,21 @@ export const config = {
   get ownerEmail(): string | null {
     return process.env.OWNER_EMAIL?.trim().toLowerCase() || null;
   },
+  /** Where the voice container answers. Empty for no voice input. */
+  get voiceUrl(): string {
+    return (process.env.VOICE_URL || '').replace(/\/$/, '');
+  },
+  /** For reading lines the app's own rules cannot. Empty to do without. */
+  get openRouterKey(): string {
+    return process.env.OPENROUTER_API_KEY?.trim() || '';
+  },
+  /** Any OpenRouter model that keeps to a JSON schema and can skip reasoning. */
+  get openRouterModel(): string {
+    return (
+      process.env.OPENROUTER_MODEL?.trim() ||
+      'deepseek/deepseek-v4.1-flash-1214'
+    );
+  },
   /** Folder the database dumps are written to. */
   get backupDir(): string {
     return process.env.BACKUP_DIR || '/backups';

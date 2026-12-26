@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { Block, PlanPreview, State, Task } from '@/types/api';
-import { landing, toInput } from './draft';
+import type { Block, PlanPreview, ReadFacts, State, Task } from '@/types/api';
+import { landing, mergeFacts, toInput } from './draft';
 import type { Facts } from './parse';
 
 const facts = (over: Partial<Facts> = {}): Facts => ({ title: 'write report', tags: [], blocks: [], ...over });
@@ -64,5 +64,25 @@ describe('landing', () => {
       .toEqual(['Tomorrow 9:00 AM|not finished by today', true]);
     expect(say({}, [...S.blocks, block('t', '2026-12-24T10:00', '2026-12-24T11:00')], { late: ['o'] }))
       .toEqual(['Today 10:00 AM|makes Other late', true]);
+  });
+});
+
+describe('mergeFacts', () => {
+  const model = (over: Partial<ReadFacts> = {}): ReadFacts => ({
+    title: 'Call mom', priority: null, durationMin: null, dueDate: null, startDate: null, fixedAt: null, ...over,
+  });
+  test('the model fills in what the rules did not find', () => {
+    expect(mergeFacts(facts({ priority: 1 }), model({ priority: 3, durationMin: 30, dueDate: '2026-12-28' })))
+      .toMatchObject({ title: 'Call mom', priority: 1, durationMin: 30, dueDate: '2026-12-28' });
+  });
+  test('it cannot move a date the rules are sure of', () => {
+    expect(mergeFacts(facts({ dueDate: '2026-12-25' }), model({ dueDate: '2027-01-01', fixedAt: '2026-12-26T09:00' })))
+      .toMatchObject({ dueDate: '2026-12-25' });
+    expect(mergeFacts(facts({ fixedAt: '2026-12-25T10:00' }), model({ dueDate: '2027-01-01' })).dueDate).toBeUndefined();
+  });
+  test('it can find the time on a day the rules found', () => {
+    const f = mergeFacts(facts({ dueDate: '2026-12-25', startDate: '2026-12-25' }), model({ fixedAt: '2026-12-25T19:00' }));
+    expect(f.fixedAt).toBe('2026-12-25T19:00');
+    expect(f.dueDate).toBeUndefined();
   });
 });

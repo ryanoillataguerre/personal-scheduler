@@ -58,6 +58,10 @@ const cases: [string, Partial<Facts>][] = [
   // As speech comes back from Whisper
   ['Quarterly report, four hours, by Friday, priority one.', { title: 'Quarterly report', durationMin: 240, dueDate: '2026-12-25', priority: 1 }],
   ['Dentist on Tuesday at 3 p.m. for one hour.', { title: 'Dentist', fixedAt: '2026-12-29T15:00', durationMin: 60 }],
+  ['Dentist tomorrow at 4.15 for two hours.', { title: 'Dentist', fixedAt: '2026-12-25T16:15', durationMin: 120 }],
+  ['Quarterly Report 4 Hours by Friday, Priority 1.', { title: 'Quarterly Report', durationMin: 240, dueDate: '2026-12-25', priority: 1 }],
+  ['Call the bank after Monday, high priority, half an hour.', { title: 'Call the bank', startDate: '2026-12-29', priority: 2, durationMin: 30 }],
+  ['Umm, remind me to water the plants tomorrow.', { title: 'water the plants', startDate: '2026-12-25', dueDate: '2026-12-25' }],
   // Words that only look like facts stay in the title.
   ['Read Friday report', { title: 'Read Friday report' }],
   ['Watch 2 hour documentary', { title: 'Watch 2 hour documentary' }],

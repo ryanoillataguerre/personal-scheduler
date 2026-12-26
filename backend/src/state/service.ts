@@ -5,9 +5,11 @@ import HabitsService from '../habits/service.js';
 import { toHabitDto } from '../habits/types.js';
 import { Hours, upgradeHours } from '../hours/hours.js';
 import { EMPTY_PLAN, PlanInfo } from '../plan/types.js';
+import ReaderService from '../reader/service.js';
 import SettingsService, { toSettings } from '../settings/service.js';
 import { toTaskDto } from '../tasks/types.js';
 import UsersService from '../users/service.js';
+import VoiceService from '../voice/service.js';
 import dbClient, { Db } from '../utils/prisma.js';
 import { State, toBlockDto } from './types.js';
 
@@ -107,6 +109,10 @@ class StateService {
         error: GoogleService.error(userId) ?? calendarError,
         calendars,
         redirectUri: GoogleService.redirectUri(),
+      },
+      helpers: {
+        voice: VoiceService.configured(),
+        reader: ReaderService.configured(),
       },
       // Backups describe the server, not one person's plan.
       backup: isOwner ? new BackupsService().status() : null,

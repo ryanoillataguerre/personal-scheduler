@@ -8,3 +8,4 @@ dist
 /backups
 # The SQLite version's database. Left alone until the import is settled.
 /data
+__pycache__/
