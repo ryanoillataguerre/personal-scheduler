@@ -5,6 +5,7 @@ import { useUi } from "@/contexts/UiContext";
 import { api } from "@/lib/endpoints";
 import { dayKey, dur, rangesOn, shortDate, weekdayOf } from "@/lib/format";
 import { addDays } from "@/lib/parse";
+import { fitText } from "@/lib/wording";
 import type { DayTypeId, Hours, State } from "@/types/api";
 
 /** What a date is set to: a kind of day, one-off hours, or neither. */
@@ -73,6 +74,8 @@ export function DayTypes({ state: S }: { state: State }) {
     <>
       {[0, 7].map((offset) => {
         const week = Array.from({ length: 7 }, (_, i) => addDays(monday, offset + i));
+        const fit = S.plan.weeks?.find((w) => w.start === week[0]);
+        const says = fit && fitText(fit);
         const total = week.reduce((sum, d) => sum + workMin(S.hours, d), 0);
         return (
           <section key={offset}>
@@ -106,7 +109,11 @@ export function DayTypes({ state: S }: { state: State }) {
                     </div>
                   );
                 })}
-              <p className="muted small daysum">{`${dur(total)} of work hours in the whole week.`}</p>
+              <p className={`small daysum ${says?.over ? "warn" : "muted"}`}>
+                {says
+                  ? `${offset ? "In all" : "From now"}: ${says.text}`
+                  : `${dur(total)} of work hours.`}
+              </p>
             </div>
           </section>
         );

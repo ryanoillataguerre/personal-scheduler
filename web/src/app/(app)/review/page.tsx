@@ -6,7 +6,7 @@ import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
 import { api } from "@/lib/endpoints";
-import { clockTime, dur, longDay, plural } from "@/lib/format";
+import { clockTime, dur, longDay, plural, when } from "@/lib/format";
 import {
   habitAmount,
   habitPercent,
@@ -121,7 +121,7 @@ export default function ReviewPage() {
                     <li key={b.id}>
                       <b>{task.title}</b>
                       <small className="muted">
-                        {`${clockTime(b.start, zone)} to ${clockTime(b.end, zone)}`}
+                        {`${when(b.start, S.now, zone)} to ${clockTime(b.end, zone)}${b.held ? ", while Dayloop was off" : ""}`}
                       </small>
                       <BlockActions block={b} task={task} state={S} />
                     </li>
@@ -181,9 +181,12 @@ export default function ReviewPage() {
         <div className="card">
           <p className="cardhead">{`No room in the next ${S.settings.horizonDays} days`}</p>
           <ul className="reviewlist">
-            {short.map(({ key, title, minutes }) => (
+            {short.map(({ key, title, minutes, why }) => (
               <li key={key}>
-                <span>{title}</span>
+                <span>
+                  {title}
+                  {why && <small>{why}</small>}
+                </span>
                 <span>{dur(minutes)}</span>
               </li>
             ))}

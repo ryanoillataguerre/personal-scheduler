@@ -203,6 +203,9 @@ model Block {
   synced    Boolean     @default(false)
   // Minutes credited to the task when the block was marked done.
   creditMin Int?        @map("credit_min")
+  // It ended while the server was off, so nobody could mark it. It waits for
+  // an answer and is not counted as missed.
+  held      Boolean     @default(false)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)

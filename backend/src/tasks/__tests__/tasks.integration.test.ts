@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { at, cleanUp, makeUser } from '../../__tests__/helpers.js';
+import { addTask, at, cleanUp, makeUser } from '../../__tests__/helpers.js';
 import PlanService from '../../plan/service.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors/index.js';
 import BlocksService from '../../blocks/service.js';
@@ -313,4 +313,39 @@ test('only an open one-off task of your own takes logged time', async () => {
       e instanceof BadRequestError && /already finished/.test(e.message)
   );
   assert.equal(await dbClient.block.count({ where: { userId: mine } }), 0);
+});
+
+test('a task that keeps slipping can be tried again, in smaller pieces', async () => {
+  const userId = await makeUser();
+  const id = await addTask(userId, 'Garage', 120, 60);
+  const slip = () =>
+    dbClient.task.update({ where: { id }, data: { missedCount: 3 } });
+  const tell = () =>
+    dbClient.notice.create({
+      data: {
+        userId,
+        key: `stuck:${id}`,
+        kind: 'Alert',
+        title: '',
+        body: '',
+        url: '/',
+        at: new Date(),
+      },
+    });
+  await slip();
+  await tell();
+  await tasks.retry(userId, id, { smaller: true });
+  const after = await tasks.get(userId, id);
+  assert.deepEqual([after.missedCount, after.minChunkMin], [0, 30]);
+  // It may be told about again the next time it slips this often.
+  assert.equal(await dbClient.notice.count({ where: { userId } }), 0);
+
+  // Changing it is an answer too.
+  await slip();
+  await tasks.update(userId, id, { durationMin: 60 });
+  assert.equal((await tasks.get(userId, id)).missedCount, 0);
+  // One that slipped less keeps its count.
+  await dbClient.task.update({ where: { id }, data: { missedCount: 2 } });
+  await tasks.update(userId, id, { durationMin: 45 });
+  assert.equal((await tasks.get(userId, id)).missedCount, 2);
 });

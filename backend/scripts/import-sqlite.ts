@@ -334,6 +334,7 @@ export async function importSqlite(
       lastMissed: oldPlan.lastMissed,
       // The old database kept no busy time; the first plan fills it in.
       busy: [],
+      weeks: [],
     };
     const settings = {
       zone: pick('zone', options.defaultZone ?? config.defaultZone),

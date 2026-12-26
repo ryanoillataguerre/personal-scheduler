@@ -4,7 +4,7 @@
 import { DateTime } from 'luxon';
 import { rangesOn } from '../hours/hours.js';
 import type { State } from '../state/types.js';
-import type { TaskDto } from '../tasks/types.js';
+import { STUCK_AFTER, type TaskDto } from '../tasks/types.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -24,8 +24,6 @@ export interface Message {
 const LATE = { morning: 3 * HOUR, evening: 2 * HOUR, week: 3 * HOUR };
 /** Nothing is sent as an alert before the morning brief or after this hour. */
 const QUIET_FROM = 21;
-/** Times off the plan before a task is asked about. */
-export const STUCK_AFTER = 3;
 /** An account that has been silent for this long is worth a word. */
 const SILENT = 3 * HOUR;
 
@@ -167,7 +165,9 @@ export function evening(S: State, missed = 0): Message {
   const tasks = new Map(S.tasks.map((t) => [t.id, t]));
   const isWork = (b: { taskId: string }) => !tasks.get(b.taskId)?.fixedAt;
   const today = S.blocks.filter((b) => on(day)(b) && isWork(b));
-  const waiting = today.filter((b) => b.status === 'planned' && b.end <= S.now);
+  const waiting = S.blocks.filter(
+    (b) => isWork(b) && b.status === 'planned' && b.end <= S.now
+  );
   const done = today
     .filter((b) => b.status === 'done')
     .reduce((sum, b) => sum + (b.end - b.start) / MIN, 0);
@@ -207,18 +207,24 @@ export function week(S: State): Message | null {
     return !(date in S.hours.overrides) && !S.hours.days?.[date];
   }).length;
   const people = S.people.reduce((sum, p) => sum + p.missing[1], 0);
-  if (!unset && !people) return null;
+  // Whether the week fits, once its days are set.
+  const fit = unset
+    ? undefined
+    : S.plan.weeks.find((w) => w.start === monday.toISODate());
+  const over = fit ? fit.mustMin - fit.openMin : 0;
+  if (!unset && !people && over <= 0) return null;
   const todo = [
     unset ? `pick how long ${plural(unset, 'day')} will be` : '',
     people ? `find ${plural(people, 'time')} for people` : '',
+    over > 0 ? `take out ${length(over)}: more has to happen than fits` : '',
   ].filter(Boolean);
   const text = todo.join(', then ');
   return {
     key: `week:${monday.toISODate()}`,
     kind: 'Daily',
     title: 'Lay out next week',
-    body: `${text[0].toUpperCase()}${text.slice(1)}. Work fills in around it.`,
-    url: unset ? '/hours' : '/people',
+    body: `${text[0].toUpperCase()}${text.slice(1)}.${over > 0 ? '' : ' Work fills in around it.'}`,
+    url: unset || over > 0 ? '/hours' : '/people',
   };
 }
 

@@ -7,7 +7,7 @@ import { useUi } from "@/contexts/UiContext";
 import { api } from "@/lib/endpoints";
 import { dayName, dur, plural, PRIORITY, shortDate, when } from "@/lib/format";
 import { openTasks } from "@/lib/week";
-import { activeTag, dueInfo, noRoomMinutes, waiting } from "@/lib/wording";
+import { activeTag, dueInfo, noRoomMinutes, waiting, whyNoRoom } from "@/lib/wording";
 import type { State, Task } from "@/types/api";
 
 /** Everything still to do, most important first, and what was finished this week. */
@@ -43,6 +43,7 @@ export function TaskList({ state: S }: { state: State }) {
         : short
           ? ""
           : "Not planned yet";
+    const why = short ? whyNoRoom(S, t) : null;
     const facts = [at, `${dur(t.durationMin - t.doneMin)}${t.doneMin ? " left" : ""}`];
     return (
       <li key={t.id} className={editing?.id === t.id ? "on" : ""}>
@@ -63,6 +64,7 @@ export function TaskList({ state: S }: { state: State }) {
               {next
                 ? `No room for ${dur(short)} of it`
                 : `No room in the next ${S.settings.horizonDays} days`}
+              {why && `. ${why}`}
             </span>
           )}
         </button>

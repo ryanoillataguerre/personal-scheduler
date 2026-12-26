@@ -69,6 +69,8 @@ export const tasks = {
   /** Mark the whole task done. */
   finish: (id: string) => post(`/tasks/${id}/done`),
   reopen: (id: string) => post(`/tasks/${id}/reopen`),
+  /** Keep trying one that keeps slipping, in pieces half as long if asked. */
+  retry: (id: string, smaller = false) => post(`/tasks/${id}/retry`, { smaller }),
   /** Record minutes of work just done on it, whatever the plan had. */
   log: (id: string, minutes: number) => post(`/tasks/${id}/log`, { minutes }),
 };

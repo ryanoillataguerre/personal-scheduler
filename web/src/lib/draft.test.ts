@@ -39,7 +39,7 @@ describe('landing', () => {
   const LA = 'America/Los_Angeles';
   const at = (iso: string) => Date.parse(`${iso}:00-08:00`);
   const block = (taskId: string, start: string, end: string): Block => ({ id: taskId + start, taskId, start: at(start), end: at(end), status: 'planned' });
-  const none = { at: 0, unscheduled: [], urgent: [], late: [], lastMissed: null, busy: [] };
+  const none = { at: 0, unscheduled: [], urgent: [], late: [], lastMissed: null, busy: [], weeks: [] };
   const other = task({ id: 'o', title: 'Other' });
   const S = {
     now: at('2026-12-24T08:00'), tasks: [other], blocks: [block('o', '2026-12-24T09:00', '2026-12-24T10:00')],

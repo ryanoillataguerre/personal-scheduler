@@ -1,3 +1,4 @@
+import type { NoRoom, WeekFit } from './fit.js';
 import type { BlockDto } from '../state/types.js';
 import type { TaskDto } from '../tasks/types.js';
 
@@ -18,7 +19,7 @@ export interface PlanInfo {
   /** When the plan was last rebuilt, epoch milliseconds. 0 for never. */
   at: number;
   /** Tasks that did not fully fit in the planning horizon. */
-  unscheduled: { taskId: string; minutes: number }[];
+  unscheduled: { taskId: string; minutes: number; why?: NoRoom }[];
   /** Tasks with a deadline that were running out of time and were planned ahead of everything else. */
   urgent: string[];
   /** Tasks that will not be finished by their deadline even so. */
@@ -30,6 +31,8 @@ export interface PlanInfo {
    * horizon, in time order. Nothing was planned into it. Epoch milliseconds.
    */
   busy: { start: number; end: number }[];
+  /** This week and the next: the hours open, and what has to happen in them. */
+  weeks: WeekFit[];
 }
 
 export const EMPTY_PLAN: PlanInfo = {
@@ -39,4 +42,5 @@ export const EMPTY_PLAN: PlanInfo = {
   late: [],
   lastMissed: null,
   busy: [],
+  weeks: [],
 };

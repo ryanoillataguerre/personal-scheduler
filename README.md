@@ -184,6 +184,18 @@ In the app, a block under way offers **Done**, **Did part** and **Not now**.
 - **Did part** asks how much. That much counts as done, and the rest is planned again after the block would have ended.
 - **Not now** asks when the work should come back: later today (after the block would have ended), tomorrow, or a day you pick. A habit can only move inside its own day or week, so a daily habit skips straight to later today.
 
+### Does the week fit
+
+The Hours page says for this week and the next how many hours are open and how many have to happen: everything due by the end of that week, habits included. When more has to happen than fits, it says by how much, and the Sunday notification does too. It is a sum, not a promise: work that has to go into one named block can run short while the week as a whole fits.
+
+A task with no room says why: there are no hours it can go in, no free stretch as long as its smallest piece, or other work has the time.
+
+A task that comes off the plan three times is asked about: shorter pieces, change it, keep trying, or let it go.
+
+### When the machine was off
+
+Dayloop plans every few minutes. If it has not for half an hour, the machine was off or asleep and you could not mark anything. Blocks that ended meanwhile are not counted as missed. They wait on the main screen and under Review for "did you do this?", for up to two days.
+
 ## Review
 
 The **Review** page is a look back, for the end of the day and the end of the week. It changes nothing; it only adds up what is already recorded.

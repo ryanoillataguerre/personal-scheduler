@@ -112,7 +112,7 @@ describe('tomorrow and what is waiting', () => {
 describe('what found no room', () => {
   it('lists a habit once, however many of its weeks came up short', () => {
     const task = (id: string, title: string, habitId: string | null) =>
-      ({ id, title, habitId }) as never;
+      ({ id, title, habitId, blocks: [], minChunkMin: 30 }) as never;
     const lines = noRoom({
       tasks: [
         task('a', 'Explore', 'h1'),
@@ -124,18 +124,23 @@ describe('what found no room', () => {
         urgent: [],
         late: [],
         lastMissed: null,
-      busy: [],
+      busy: [], weeks: [],
         unscheduled: [
           { taskId: 'a', minutes: 240 },
-          { taskId: 'c', minutes: 300 },
+          { taskId: 'c', minutes: 300, why: 'gap' },
           { taskId: 'b', minutes: 240 },
           { taskId: 'gone', minutes: 60 },
         ],
       } as never,
     });
     expect(lines).toEqual([
-      { key: 'h1', title: 'Explore', minutes: 480 },
-      { key: 'c', title: 'Write-up', minutes: 300 },
+      { key: 'h1', title: 'Explore', minutes: 480, why: null },
+      {
+        key: 'c',
+        title: 'Write-up',
+        minutes: 300,
+        why: 'No free stretch of 30 min',
+      },
     ]);
   });
 });

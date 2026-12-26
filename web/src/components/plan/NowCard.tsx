@@ -1,7 +1,7 @@
 "use client";
 
 import { BlockActions } from "@/components/plan/BlockActions";
-import { clockTime } from "@/lib/format";
+import { clockTime, when } from "@/lib/format";
 import { waitingNow } from "@/lib/week";
 import type { State } from "@/types/api";
 
@@ -12,7 +12,9 @@ export function NowCard({ state: S }: { state: State }) {
     <section key={block.id} className="nowcard">
       <p>
         {block.end <= S.now
-          ? "Did you do this?"
+          ? block.held
+            ? `Dayloop was off. Did you do this, ${when(block.start, S.now, zone)}?`
+            : "Did you do this?"
           : `Now, until ${clockTime(block.end, zone)}`}
       </p>
       <h2>{task.title}</h2>
