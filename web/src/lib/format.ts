@@ -269,13 +269,14 @@ const minutesOf = (t: string | undefined): number =>
 
 /**
  * The hours of a calendar date ("YYYY-MM-DD"): its one-off hours if it has
- * them, otherwise its weekday's. A range that does not run forward is left out.
+ * them, else those of its kind of day, else its weekday's. A range that does not run forward is left out.
  */
 export const rangesOn = (hours: Hours, date: string): WeekRange[] =>
   (
     (date in hours.overrides
       ? hours.overrides[date]
-      : hours.weekly[String(weekdayOf(date))]) ?? []
+      : (hours.types?.find((t) => t.id === hours.days?.[date])?.ranges ??
+        hours.weekly[String(weekdayOf(date))])) ?? []
   )
     .map((r) => ({ ...r, a: minutesOf(r.start), b: minutesOf(r.end) }))
     .filter((r) => r.b > r.a);
@@ -309,7 +310,7 @@ export function weekLayout(
     const date = d.toISOString().slice(0, 10);
     days.push({
       date,
-      oneOff: date in hours.overrides,
+      oneOff: date in hours.overrides || date in (hours.days ?? {}),
       ranges: rangesOn(hours, date),
       dom: d.getUTCDate(),
       letter: DAY_SHORT[i + 1],

@@ -6,7 +6,9 @@ import {
   freeAt,
   parseHours,
   pruneOverrides,
+  rangesOn,
   upgradeHours,
+  withDay,
   type Hours,
 } from '../hours.js';
 
@@ -118,7 +120,8 @@ test('free time is kept on a block when hours are saved, read back and expanded'
     { start: '13:00', end: '14:00', name: null, strict: false },
     { start: '15:00', end: '16:00', name: null, strict: false, freeMin: 60 },
   ]);
-  assert.deepEqual(upgradeHours(h), h);
+  const back = upgradeHours(h);
+  assert.deepEqual([back.weekly, back.overrides], [h.weekly, h.overrides]);
 
   const w = expandWindows(h, at('2026-11-30T07:00'), ZONE, 1);
   assert.deepEqual(
@@ -147,4 +150,38 @@ test('free time is kept at the start of a morning block and the end of a later o
   assert.equal(freeAt({ start: '10:00', end: '14:00' }), 'end');
   assert.equal(freeAt({ start: '10:00', end: '18:00' }), 'end');
   assert.equal(freeAt({ start: '19:00', end: '23:59' }), 'end');
+});
+
+test('a kind of day stands in for the usual hours, and one-off hours win over it', () => {
+  const nine = [{ start: '09:00', end: '17:00', name: null, strict: false }];
+  let h: Hours = upgradeHours({ weekly: { '1': nine }, overrides: {} });
+  h = withDay(h, '2026-11-30', 'long');
+  assert.equal(rangesOn(h, '2026-11-30').at(-1)?.end, '21:00');
+  assert.equal(rangesOn(h, '2026-12-07').at(-1)?.end, '17:00');
+  assert.deepEqual(
+    rangesOn({ ...h, overrides: { '2026-11-30': [] } }, '2026-11-30'),
+    []
+  );
+  // Picking a kind of day replaces the one-off hours it had.
+  const again = withDay(
+    { ...h, overrides: { '2026-11-30': [] } },
+    '2026-11-30',
+    'off'
+  );
+  assert.equal(rangesOn(again, '2026-11-30')[0].name, 'personal');
+  assert.deepEqual(withDay(again, '2026-11-30', null).days, {});
+});
+
+test('kinds of day are checked like any other hours', () => {
+  const types = upgradeHours({ weekly: {}, overrides: {} }).types!;
+  const sent = types.map((t) =>
+    t.id === 'long'
+      ? { ...t, name: ' Marathon ', ranges: [{ start: '08:00', end: '20:00' }] }
+      : t
+  );
+  const long = parseHours({ types: sent }).types![1];
+  assert.equal(long.name, 'Marathon');
+  assert.equal(long.ranges[0].start, '08:00');
+  assert.throws(() => parseHours({ types: sent.slice(1) }), /needs its hours/);
+  assert.equal(parseHours({}).types, undefined);
 });

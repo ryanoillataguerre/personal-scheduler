@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DayEditor } from "@/components/hours/DayEditor";
+import { DayTypes } from "@/components/hours/DayTypes";
 import { WeekChart } from "@/components/hours/WeekChart";
 import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
@@ -64,6 +65,8 @@ export default function HoursPage() {
           <option key={name} value={name} />
         ))}
       </datalist>
+      <DayTypes state={S} />
+      <h2>Usual week</h2>
       <WeekChart hours={h} now={S.now} zone={S.settings.zone} />
       {[1, 2, 3, 4, 5, 6, 7].map((d) => (
         <DayEditor
@@ -92,6 +95,22 @@ export default function HoursPage() {
           Copy Monday to Tuesday through Friday
         </button>
       </p>
+      <h2>Kinds of day</h2>
+      <p className="muted small">
+        What Short, Long and Off mean when you pick them for a day.
+      </p>
+      {(h.types ?? []).map((t, i) => (
+        <DayEditor
+          key={t.id}
+          title={t.name}
+          ranges={t.ranges}
+          onChange={(ranges) =>
+            edit((draft) => {
+              draft.types![i].ranges = ranges;
+            })
+          }
+        />
+      ))}
       <h2>One-off days</h2>
       <p className="muted small">
         Different hours for a single date. They replace that day&apos;s usual

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { DateTime } from 'luxon';
 import { at, cleanUp, makeUser, ZONE } from '../../src/__tests__/helpers.js';
+import type { Hours } from '../../src/hours/hours.js';
 import PlanService from '../../src/plan/service.js';
 import StateService from '../../src/state/service.js';
 import dbClient from '../../src/utils/prisma.js';
@@ -643,16 +644,20 @@ test('everything is imported under the user, with its links and calendar events 
       deadlineCushionHours: 24,
     }
   );
-  assert.deepEqual(settings.hours, {
-    weekly: {
-      '1': [
-        { start: '09:00', end: '10:00', name: null, strict: false },
-        { start: '10:00', end: '11:00', name: 'focus', strict: false },
-      ],
-      '2': [{ start: '09:00', end: '10:00', name: 'home', strict: true }],
-    },
-    overrides: { '2026-12-25': [] },
-  });
+  const { weekly, overrides } = settings.hours as unknown as Hours;
+  assert.deepEqual(
+    { weekly, overrides },
+    {
+      weekly: {
+        '1': [
+          { start: '09:00', end: '10:00', name: null, strict: false },
+          { start: '10:00', end: '11:00', name: 'focus', strict: false },
+        ],
+        '2': [{ start: '09:00', end: '10:00', name: 'home', strict: true }],
+      },
+      overrides: { '2026-12-25': [] },
+    }
+  );
   assert.deepEqual(settings.plan, {
     at: at('2026-12-07T07:55'),
     unscheduled: [{ taskId: taxes.id, minutes: 0 }], // the task that no longer exists is dropped

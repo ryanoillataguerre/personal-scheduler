@@ -38,7 +38,7 @@ enum HabitKind {
 
 // Every other table hangs off a user: no row is global.
 model User {
-  id          String    @id @default(uuid())
+  id           String    @id @default(uuid())
   email        String?   @unique
   displayName  String?   @map("display_name")
   // Google's permanent id for the account. Email can change; this cannot.
@@ -57,6 +57,7 @@ model User {
   pendingEventDeletes PendingEventDelete[]
   blockOutcomes       BlockOutcome[]
   calendarAccounts    CalendarAccount[]
+  people              Person[]
 
   @@map("users")
 }
@@ -164,10 +165,10 @@ model Task {
   createdAt     DateTime   @default(now()) @map("created_at")
   completedAt   DateTime?  @map("completed_at")
 
-  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Habits are soft-deleted (Habit.deletedAt), so finished occurrences keep
   // pointing at their habit and stay off the Tasks tab.
-  habit         Habit?  @relation(fields: [habitId], references: [id])
+  habit         Habit?         @relation(fields: [habitId], references: [id])
   plannedBlocks Block[]
   outcomes      BlockOutcome[]
 
@@ -353,4 +354,37 @@ model CalendarEvent {
 
   @@index([calendarId, start])
   @@map("calendar_events")
+}
+
+// Someone to keep up with, and how often. Either several times a week
+// (times over one week) or once every few weeks.
+model Person {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  name       String
+  times      Int      @default(1)
+  weeks      Int      @default(1)
+  // How long to keep for them each time.
+  sessionMin Int      @default(120) @map("session_min")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kept PersonTime[]
+
+  @@index([userId])
+  @@map("people")
+}
+
+// Time kept for someone. Work is never planned over it. One tap on "We were
+// in touch" is a row that starts and ends at the same moment.
+model PersonTime {
+  id       String   @id @default(uuid())
+  personId String   @map("person_id")
+  start    DateTime
+  end      DateTime
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId, start])
+  @@map("person_times")
 }

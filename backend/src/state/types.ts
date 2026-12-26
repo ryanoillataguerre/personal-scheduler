@@ -4,6 +4,7 @@ import type { CalendarAccountDto, EventDto } from '../calendars/types.js';
 import type { CalendarInfo } from '../google/service.js';
 import type { HabitDto, HabitProgress } from '../habits/types.js';
 import type { Hours } from '../hours/hours.js';
+import type { KeptDto, PersonDto } from '../people/types.js';
 import type { PlanInfo } from '../plan/types.js';
 import type { Settings } from '../settings/service.js';
 import type { TaskDto } from '../tasks/types.js';
@@ -63,6 +64,10 @@ export interface State {
   accounts: CalendarAccountDto[];
   /** What is on those calendars, from today to the end of the plan. */
   events: EventDto[];
+  /** Who to keep up with, and how things stand with each. */
+  people: PersonDto[];
+  /** Time kept for them, from the start of this week on. */
+  kept: KeptDto[];
   /** What this server can help with when adding a task. */
   helpers: {
     /** A recording can be turned into text: POST /voice. */

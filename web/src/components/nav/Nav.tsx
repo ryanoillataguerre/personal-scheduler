@@ -7,6 +7,7 @@ const PAGES = [
   { href: "/", label: "Week" },
   { href: "/tasks", label: "Tasks" },
   { href: "/habits", label: "Habits" },
+  { href: "/people", label: "People" },
   { href: "/hours", label: "Hours" },
   { href: "/review", label: "Review" },
   { href: "/settings", label: "Settings" },

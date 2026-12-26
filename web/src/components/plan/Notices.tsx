@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useUi } from "@/contexts/UiContext";
 import { when } from "@/lib/format";
 import { lateNotice } from "@/lib/wording";
 import type { State } from "@/types/api";
@@ -10,6 +11,7 @@ import type { State } from "@/types/api";
  * no room is flagged on its own row, in the task list and on the Habits page.
  */
 export function Notices({ state: S }: { state: State }) {
+  const { openKept } = useUi();
   const late = lateNotice(S);
   return (
     <>
@@ -29,6 +31,16 @@ export function Notices({ state: S }: { state: State }) {
           <p className="notice" key={a.id}>
             {`${a.address}: ${a.error} Its events are as last read${a.readAt ? `, ${when(a.readAt, S.now, S.settings.zone)}` : ""}. `}
             <Link href="/settings">See Settings.</Link>
+          </p>
+        ))}
+      {S.kept
+        .filter((k) => k.clash && k.end > S.now)
+        .map((k) => (
+          <p className="notice" key={k.id}>
+            {`"${k.clash}" runs into your time with ${k.name}, ${when(k.start, S.now, S.settings.zone)}. `}
+            <button className="inline" type="button" onClick={() => openKept(k.personId, k)}>
+              Move it
+            </button>
           </p>
         ))}
       {late && <p className="notice">{late}</p>}

@@ -6,10 +6,12 @@
 import { apiClient } from './apiClient';
 import type {
   CalendarUse,
+  DayTypeId,
   HabitInput,
   Hours,
   Invite,
   Member,
+  PersonInput,
   PlanPreview,
   ReadFacts,
   Review,
@@ -103,6 +105,37 @@ export const habits = {
 export const hours = {
   save: (value: Hours) =>
     apiClient.request<State>({ method: 'PUT', path: '/hours', body: value }),
+  /** Make a date a kind of day, or give it back its usual hours with null. */
+  setDay: (date: string, type: DayTypeId | null) =>
+    apiClient.request<State>({ method: 'PUT', path: `/hours/days/${date}`, body: { type } }),
+};
+
+/** A start on your clock, "YYYY-MM-DDTHH:MM", and a length. */
+export interface TimeInput {
+  at: string;
+  minutes: number;
+}
+
+export const people = {
+  create: (person: PersonInput) => post('/people', person),
+  update: (id: string, person: PersonInput) =>
+    apiClient.request<State>({ method: 'PATCH', path: `/people/${id}`, body: person }),
+  remove: (id: string) =>
+    apiClient.request<State>({ method: 'DELETE', path: `/people/${id}` }),
+  /** You saw or spoke to them just now. */
+  seen: (id: string) => post(`/people/${id}/seen`),
+  keep: (id: string, time: TimeInput) => post(`/people/${id}/times`, time),
+  /** Keep time for everyone short of it: this week (0) or the next (1). */
+  place: (week: 0 | 1) => post('/people/place', { week }),
+  move: (timeId: string, time: TimeInput) =>
+    apiClient.request<State>({ method: 'PUT', path: `/people/times/${timeId}`, body: time }),
+  cancel: (timeId: string) =>
+    apiClient.request<State>({ method: 'DELETE', path: `/people/times/${timeId}` }),
+  /** Open times for someone. With a kept time, places it could move to. */
+  slots: (id: string, move?: string) =>
+    apiClient.request<{ start: number; end: number }[]>({
+      path: `/people/${id}/slots${move ? `?move=${move}` : ''}`,
+    }),
 };
 
 export const settings = {
@@ -170,6 +203,7 @@ export const api = {
   blocks,
   habits,
   hours,
+  people,
   settings,
   google,
   calendars,
