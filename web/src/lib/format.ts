@@ -25,6 +25,22 @@ export const PRIORITY: Record<number, string> = {
 
 const DAY_MS = 86_400_000;
 
+// Making a formatter takes far longer than using one, and drawing the week
+// formats thousands of times. Each kind is made once and kept.
+const formats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  const key = `${locale ?? ''} ${JSON.stringify(options)}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    formats.set(key, format);
+  }
+  return format;
+}
+
 // ---- Lengths and counts ------------------------------------------------------
 
 /** A length in minutes, in words: 45 min, 2 h, 1 h 30 min. */
@@ -43,11 +59,11 @@ export const plural = (n: number, word: string) =>
 
 /** The calendar date ("YYYY-MM-DD") an instant falls on in a time zone. */
 export const dayKey = (ms: number, zone: string): string =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(ms);
+  dateFormat('en-CA', { timeZone: zone }).format(ms);
 
 /** The time of day of an instant, as the reader's clock shows it. */
 export const clockTime = (ms: number, zone: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, {
+  dateFormat(locale, {
     timeZone: zone,
     hour: 'numeric',
     minute: '2-digit',
@@ -61,14 +77,14 @@ export function dayName(
   locale?: string
 ): [string, string] {
   const key = dayKey(ms, zone);
-  const date = new Intl.DateTimeFormat(locale, {
+  const date = dateFormat(locale, {
     timeZone: zone,
     month: 'short',
     day: 'numeric',
   }).format(ms);
   if (key === dayKey(now, zone)) return ['Today', date];
   if (key === dayKey(now + DAY_MS, zone)) return ['Tomorrow', date];
-  const weekday = new Intl.DateTimeFormat(locale, {
+  const weekday = dateFormat(locale, {
     timeZone: zone,
     weekday: 'long',
   }).format(ms);
@@ -99,7 +115,7 @@ export const when = (
 
 /** The heading of the main screen: "Monday, December 7". */
 export const longDay = (ms: number, zone: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, {
+  dateFormat(locale, {
     timeZone: zone,
     weekday: 'long',
     month: 'long',
@@ -108,7 +124,7 @@ export const longDay = (ms: number, zone: string, locale?: string): string =>
 
 /** A calendar date in short: "Fri, Dec 11". */
 export const shortDate = (key: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, {
+  dateFormat(locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -117,7 +133,7 @@ export const shortDate = (key: string, locale?: string): string =>
 
 /** A calendar date with its weekday in full: "Friday, Dec 25". */
 export const fullDate = (key: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, {
+  dateFormat(locale, {
     weekday: 'long',
     month: 'short',
     day: 'numeric',
@@ -156,7 +172,7 @@ export const toMinutes = (t: string): number =>
 /** Minutes since midnight of an instant, on the clock of a time zone. */
 export const minuteOfDay = (ms: number, zone: string): number =>
   toMinutes(
-    new Intl.DateTimeFormat('en-GB', {
+    dateFormat('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
       hourCycle: 'h23',
@@ -166,7 +182,7 @@ export const minuteOfDay = (ms: number, zone: string): number =>
 
 /** "17:15" as the reader's clock would show it. */
 export const clockText = (time: string, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, {
+  dateFormat(locale, {
     hour: 'numeric',
     minute: '2-digit',
     timeZone: 'UTC',
@@ -174,7 +190,7 @@ export const clockText = (time: string, locale?: string): string =>
 
 /** An hour of the day as an axis label: "9 AM". */
 export const hourLabel = (hour: number, locale?: string): string =>
-  new Intl.DateTimeFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(
+  dateFormat(locale, { hour: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(2000, 0, 1, hour % 24))
   );
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
-import { useComposer } from "@/contexts/ComposerContext";
+import { useDraft } from "@/contexts/ComposerContext";
 import { DayTypeSelect } from "@/components/hours/DayTypes";
 import { useUi } from "@/contexts/UiContext";
 import { withPreview } from "@/lib/draft";
@@ -35,7 +35,7 @@ const ONE_LINE = 50;
  * something is being typed it shows the plan with that already in it.
  */
 export function WeekGrid({ state }: { state: State }) {
-  const { preview, edit } = useComposer();
+  const { preview, edit } = useDraft();
   const { openBlock, openKept } = useUi();
   const narrow = useNarrow();
   const [first, setFirst] = useState(0);

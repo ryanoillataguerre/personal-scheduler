@@ -2,7 +2,7 @@
 
 import { BlockActions } from "@/components/plan/BlockActions";
 import { TagPills } from "@/components/ui/TagPills";
-import { useComposer } from "@/contexts/ComposerContext";
+import { useDraft } from "@/contexts/ComposerContext";
 import { useUi } from "@/contexts/UiContext";
 import { clockTime, dur, when } from "@/lib/format";
 import { blockMinutes } from "@/lib/mark";
@@ -20,7 +20,7 @@ export function BlockSheet({
   state: State;
 }) {
   const { closeSheet, openHabit } = useUi();
-  const { edit } = useComposer();
+  const { edit } = useDraft();
   const zone = S.settings.zone;
   const habit = t.habitId ? S.habits.find((h) => h.id === t.habitId) : null;
   const due = b.status === "planned" ? dueInfo(t, S) : null;

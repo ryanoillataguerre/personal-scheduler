@@ -2,10 +2,12 @@
 
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   ReactNode,
 } from "react";
@@ -18,9 +20,20 @@ import { mayHoldMore, parseTask, type Facts } from "@/lib/parse";
 import { blockNames } from "@/lib/wording";
 import type { PlanPreview, ReadFacts, State, Task, TaskInput } from "@/types/api";
 
-// The line at the top of the main screen, and everything read from it. It is
-// shared because the week draws the same draft the line is describing.
-interface ComposerContextType {
+// What the rest of the screen needs from the line. It is kept apart from the
+// line itself, which changes with every letter: whatever reads this is drawn
+// again only when there is something new to draw.
+interface DraftContextType {
+  /** The plan with the draft in it. Null until the server has answered. */
+  preview: PlanPreview | null;
+  /** The task being changed, or null when the line is for a new one. */
+  editing: Task | null;
+  edit: (task: Task) => void;
+}
+
+// The line at the top of the main screen, and everything read from it. Only
+// the line itself should use this: it changes with every letter.
+interface ComposerContextType extends DraftContextType {
   text: string;
   setText: (text: string) => void;
   /** Put in what was said. It is always given to the model, if there is one. */
@@ -30,15 +43,12 @@ interface ComposerContextType {
   /** What the chips were set to by hand. */
   chosen: Chosen;
   choose: (change: Chosen) => void;
-  /** The task being changed, or null when the line is for a new one. */
-  editing: Task | null;
-  edit: (task: Task) => void;
   clear: () => void;
   facts: Facts | null;
   /** What would be saved. Null while there is nothing to save. */
   input: TaskInput | null;
-  /** The plan with the draft in it. Null until the server has answered. */
-  preview: PlanPreview | null;
+  /** The preview is of the line as it was before the latest typing. */
+  outdated: boolean;
   /** Why there is no preview, when the server refused the draft. */
   problem: string | null;
   save: () => Promise<boolean>;
@@ -46,9 +56,10 @@ interface ComposerContextType {
 }
 
 const ComposerContext = createContext<ComposerContextType | undefined>(undefined);
+const DraftContext = createContext<DraftContextType | undefined>(undefined);
 
-/** Long enough that a word being typed is one request, short enough to feel live. */
-const PREVIEW_MS = 180;
+/** How long after the last letter the week shows where it lands: once the typing has stopped, not along the way. */
+const PREVIEW_MS = 600;
 /** The model is asked once the typing has stopped, not along the way. */
 const READ_MS = 700;
 
@@ -87,6 +98,7 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     preview: PlanPreview | null;
     problem: string | null;
   } | null>(null);
+  const typedAt = useRef(0);
 
   const rules = useMemo(
     () => (S ? read(text, editing, S) : null),
@@ -137,25 +149,30 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   const id = editing?.id;
   const key = input ? JSON.stringify([id, input, S?.plan.at]) : "";
 
+  const current = !key || answer?.key === key;
   useEffect(() => {
-    if (!key) return;
+    if (current) return;
     let stale = false;
     const timer = setTimeout(() => {
       const [, task] = JSON.parse(key) as [unknown, TaskInput];
       api.plan.preview(task, id).then(
         (preview) => {
-          if (!stale) setAnswer({ key, preview, problem: null });
+          // Drawing the week gives way to a letter typed meanwhile.
+          if (!stale) startTransition(() => setAnswer({ key, preview, problem: null }));
         },
         (e: Error) => {
           if (!stale) setAnswer({ key, preview: null, problem: e.message });
         }
       );
-    }, PREVIEW_MS);
+      // A chip, or a task opened from the list, is not typing: no wait.
+    }, Math.max(0, typedAt.current + PREVIEW_MS - Date.now()));
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [key, id]);
+    // The text is here so that every letter starts the wait again, also one
+    // that changes nothing yet.
+  }, [current, key, id, text]);
 
   // Until the next answer comes, the last one stays up: the week would
   // otherwise jump back and forth with every letter.
@@ -170,6 +187,7 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
 
   const setText = useCallback(
     (next: string) => {
+      typedAt.current = Date.now();
       setLine(next);
       if (!next && !editing) setChosen({});
     },
@@ -229,6 +247,12 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
     return true;
   };
 
+  const preview = shown?.preview ?? null;
+  const draft = useMemo(
+    () => ({ preview, editing, edit }),
+    [preview, editing, edit]
+  );
+
   return (
     <ComposerContext.Provider
       value={{
@@ -238,22 +262,31 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
         reading,
         chosen,
         choose: (change) => setChosen({ ...chosen, ...change }),
-        editing,
-        edit,
+        ...draft,
         clear,
         facts,
         input,
-        preview: shown?.preview ?? null,
+        outdated: !current,
         problem: shown?.key === key ? (shown?.problem ?? null) : null,
         save,
         saving,
       }}
     >
-      {children}
+      <DraftContext.Provider value={draft}>{children}</DraftContext.Provider>
     </ComposerContext.Provider>
   );
 }
 
+/** The draft as the rest of the screen needs it. Does not change while someone types. */
+export function useDraft(): DraftContextType {
+  const context = useContext(DraftContext);
+  if (!context) {
+    throw new Error("useDraft must be used inside a ComposerProvider");
+  }
+  return context;
+}
+
+/** The line itself. What uses this is drawn again with every letter. */
 export function useComposer(): ComposerContextType {
   const context = useContext(ComposerContext);
   if (!context) {
