@@ -47,6 +47,7 @@ export function HabitSheet({ habit, state: S }: { habit: Habit | null; state: St
     allTags(S),
     habit?.tags ?? (tagFilter ? [tagFilter] : [])
   );
+  const [notes, setNotes] = useState(habit?.notes ?? "");
   const [busy, setBusy] = useState(false);
 
   // A set time replaces named blocks, so the block picker steps aside.
@@ -96,6 +97,7 @@ export function HabitSheet({ habit, state: S }: { habit: Habit | null; state: St
       maxPerDayMin: max === "" ? null : Number(max),
       blocks,
       tags: tags.add(), // text still in the "New tag" field is taken as a tag
+      notes,
       days,
       timeFrom: timeFrom || null,
       timeTo: timeTo || null,
@@ -327,6 +329,18 @@ export function HabitSheet({ habit, state: S }: { habit: Habit | null; state: St
         </div>
       )}
       <TagPicker tags={tags} />
+      <label htmlFor="f-notes">Notes</label>
+      <textarea
+        id="f-notes"
+        name="notes"
+        maxLength={2000}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+      />
+      <p className="hint">
+        What to do in it, or anything to remember. Shown on its calendar
+        events.
+      </p>
       <div className="foot">
         <button className="btn" type="submit" disabled={busy}>
           {isNew ? "Add habit" : "Save changes"}
