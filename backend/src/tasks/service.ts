@@ -4,6 +4,7 @@ import { GRANULARITY_MIN } from '../plan/types.js';
 import { BadRequestError, NotFoundError } from '../utils/errors/index.js';
 import dbClient, { Db, withTx } from '../utils/prisma.js';
 import { asRecord } from '../utils/validation.js';
+import { STUCK_AFTER } from './types.js';
 import { parseLogMinutes, parseTask } from './validation.js';
 
 const MIN = 60_000;
@@ -68,10 +69,51 @@ class TasksService {
         },
       });
       await markTaskUnsynced(tx, userId, id);
+      // Changed after being asked about: it starts again with a clean slate.
+      if (existing.missedCount >= STUCK_AFTER) {
+        await new TasksService(tx).startAgain(userId, id);
+      }
       // Shortened to no more than what is already done: that finishes it.
       if (existing.status === 'Open' && existing.doneMin >= t.durationMin) {
         await new TasksService(tx).finish(userId, id, now);
       }
+    });
+  }
+
+  /** Forget how often a task came off the plan, so it is asked about afresh. */
+  private async startAgain(userId: string, id: string): Promise<void> {
+    await this.db.task.update({
+      where: { id, userId },
+      data: { missedCount: 0 },
+    });
+    await this.db.notice.deleteMany({
+      where: { userId, key: `stuck:${id}` },
+    });
+  }
+
+  /**
+   * What to do about a task that keeps coming off the plan: keep trying, or
+   * let it go in pieces half as long. Changing or deleting it are the others.
+   */
+  async retry(userId: string, id: string, body: unknown): Promise<void> {
+    const t = await this.get(userId, id);
+    if (t.habitId || t.fixedAt || t.status !== 'Open') {
+      throw new BadRequestError('Only an open task can be tried again.');
+    }
+    await withTx(this.db, async (tx) => {
+      if (asRecord(body).smaller === true) {
+        const half = Math.floor(t.minChunkMin / 2 / GRANULARITY_MIN);
+        await tx.task.update({
+          where: { id, userId },
+          data: {
+            minChunkMin: Math.max(
+              Math.min(15, t.minChunkMin),
+              half * GRANULARITY_MIN
+            ),
+          },
+        });
+      }
+      await new TasksService(tx).startAgain(userId, id);
     });
   }
 

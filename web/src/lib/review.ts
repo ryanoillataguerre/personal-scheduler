@@ -1,6 +1,7 @@
 // Wording and arrangement for the Review screen.
 
 import { dayKey, dur, plural } from '@/lib/format';
+import { whyNoRoom } from '@/lib/wording';
 import type { Block, ReviewHabitWeek, ReviewWeek, State } from '@/types/api';
 
 const DAY_MS = 86_400_000;
@@ -90,20 +91,32 @@ export function tomorrowPlan(
 export const waitingBlocks = (S: Pick<State, 'blocks' | 'now'>): Block[] =>
   S.blocks.filter((b) => b.status === 'planned' && b.end <= S.now);
 
+export interface NoRoomLine {
+  key: string;
+  title: string;
+  minutes: number;
+  why: string | null;
+}
+
 /**
  * What the plan found no room for, with how much of each: the longest first.
  * A habit is one line, however many of its days or weeks came up short.
  */
 export function noRoom(
   S: Pick<State, 'plan' | 'tasks'>
-): { key: string; title: string; minutes: number }[] {
+): NoRoomLine[] {
   const byId = new Map(S.tasks.map((t) => [t.id, t]));
-  const lines = new Map<string, { key: string; title: string; minutes: number }>();
+  const lines = new Map<string, NoRoomLine>();
   for (const u of S.plan.unscheduled) {
     const task = byId.get(u.taskId);
     if (!task) continue;
     const key = task.habitId ?? task.id;
-    const line = lines.get(key) ?? { key, title: task.title, minutes: 0 };
+    const line = lines.get(key) ?? {
+      key,
+      title: task.title,
+      minutes: 0,
+      why: whyNoRoom(S, task),
+    };
     line.minutes += u.minutes;
     lines.set(key, line);
   }

@@ -203,3 +203,20 @@ Branch: `feat/notices`. Why: nothing told you a day had started, ended or gone w
 - A message is written down before it is sent and taken back if no device took it: never twice, and tried again after an outage.
 - Checked: a message sent with the real library to a local HTTPS server was signed and could be decrypted with the device's keys. The service worker showed one delivered through Chrome's developer tools and opened its page.
 - Not checked: Apple's and Google's push services, which need a real phone or browser profile. On an iPhone it needs the app on the Home Screen and an https address.
+
+---
+
+# Does the week fit, and what happens after downtime
+
+Branch: `feat/week-fits`. Why: nothing said a week was overfull until deadlines broke, "No room" gave no reason, and a night with the machine off turned into missed blocks.
+
+- [x] 1. Hours open against hours that have to happen, for this week and the next, on the Hours page and in the Sunday message
+- [x] 2. A reason for each "No room"
+- [x] 3. Blocks that ended while the server was off wait two days for an answer
+- [x] 4. A task that came off the plan three times: shorter pieces, change, keep trying or let go
+
+## Review
+
+- The server counts as having been off when its last plan is over 30 minutes old. No extra record of uptime is kept.
+- Time planned after the machine is back does not include the held blocks' minutes, so nothing is planned twice.
+- The sum ignores which named block work needs. The per-task reason covers that case.

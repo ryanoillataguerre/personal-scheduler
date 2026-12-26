@@ -1,6 +1,6 @@
 // What the app says about tasks, habits and the plan. Pure functions of the
 // state, so the wording can be tested without a browser.
-import type { Habit, Hours, State, Task } from '@/types/api';
+import type { Habit, Hours, State, Task, WeekFit } from '@/types/api';
 import {
   clockText,
   dayKey,
@@ -102,6 +102,38 @@ export function noRoomMinutes(
   }
   return out;
 }
+
+/** Why a task found no room, with what would help, or null when nothing says. */
+export function whyNoRoom(
+  S: Pick<State, 'plan'>,
+  t: Pick<Task, 'id' | 'blocks' | 'minChunkMin'>
+): string | null {
+  const why = S.plan.unscheduled.find((u) => u.taskId === t.id)?.why;
+  if (why === 'hours') {
+    return t.blocks.length ? `No hours named ${t.blocks.join(' or ')}` : 'No hours it can go in';
+  }
+  if (why === 'gap') return `No free stretch of ${dur(t.minChunkMin)}`;
+  if (why === 'full') return 'Other work has the time';
+  return null;
+}
+
+/** Whether a week fits: what is open in it, and what has to happen. */
+export function fitText(week: WeekFit): { text: string; over: boolean } {
+  const over = week.mustMin - week.openMin;
+  const open = `${week.openMin ? dur(week.openMin) : 'no hours'} open, ${
+    week.mustMin ? `${dur(week.mustMin)} has to happen` : 'nothing due'
+  }`;
+  return over > 0
+    ? {
+        text: `${open}. That is ${dur(over)} too much: move a deadline, shorten something or make a day longer.`,
+        over: true,
+      }
+    : { text: `${open}.`, over: false };
+}
+
+/** Open tasks that came off the plan three times: worth asking about. */
+export const stuckTasks = (S: Pick<State, 'tasks'>): Task[] =>
+  S.tasks.filter((t) => t.status === 'open' && !t.habitId && !t.fixedAt && t.missedCount >= 3);
 
 /** True when a habit has work this day or week that found no room in the plan. */
 export const habitNoRoom = (h: Habit): boolean =>

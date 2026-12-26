@@ -1,5 +1,8 @@
 import { Task } from '@prisma/client';
 
+/** Times a task comes off the plan before it is worth asking what to do about it. */
+export const STUCK_AFTER = 3;
+
 /** What the app may set on a task, once checked. */
 export interface TaskInput {
   title: string;

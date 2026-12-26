@@ -304,6 +304,8 @@ class HabitsService {
         habitId: { not: null },
         status: 'Open',
         periodEnd: { lte: new Date(now - s.graceMin * MIN) },
+        // One with a block still to be answered for waits for the answer.
+        plannedBlocks: { none: { status: 'Planned', held: true } },
       },
     });
     for (const t of overdue) {

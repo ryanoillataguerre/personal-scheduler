@@ -45,6 +45,7 @@ class StateService {
             ],
           },
           { habitId: { not: null }, periodEnd: { gt: dayStart } },
+          { plannedBlocks: { some: { status: 'Planned', held: true } } },
         ],
       },
       // A habit's occurrences share its creation time, so they are put in
@@ -76,7 +77,10 @@ class StateService {
     );
 
     const blocks = await this.db.block.findMany({
-      where: { userId, end: { gte: dayStart } },
+      where: {
+        userId,
+        OR: [{ end: { gte: dayStart } }, { status: 'Planned', held: true }],
+      },
       orderBy: { start: 'asc' },
     });
 

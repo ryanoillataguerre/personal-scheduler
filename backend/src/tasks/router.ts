@@ -12,6 +12,7 @@ import TasksService from './service.js';
  * POST   /tasks/:id/done
  * POST   /tasks/:id/log     { minutes }
  * POST   /tasks/:id/reopen
+ * POST   /tasks/:id/retry   { smaller } keep trying one that keeps slipping
  */
 const router = Router();
 
@@ -45,6 +46,14 @@ router.post(
   validId,
   change((req, userId) =>
     new TasksService().log(userId, idParam(req), req.body)
+  )
+);
+
+router.post(
+  '/:id/retry',
+  validId,
+  change((req, userId) =>
+    new TasksService().retry(userId, idParam(req), req.body)
   )
 );
 

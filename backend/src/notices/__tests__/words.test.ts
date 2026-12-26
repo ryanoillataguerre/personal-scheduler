@@ -94,7 +94,7 @@ const state = (now: string, over: Partial<State> = {}): State =>
       types: DEFAULT_TYPES,
       days: { '2027-01-12': 'long', '2027-01-13': 'short' },
     },
-    plan: { late: [], unscheduled: [], urgent: [], busy: [], at: 0 },
+    plan: { late: [], unscheduled: [], urgent: [], busy: [], weeks: [], at: 0 },
     settings: {
       zone: ZONE,
       morningAt: '07:30',
@@ -189,6 +189,14 @@ test('Sunday asks only for what is not set yet', () => {
   };
   assert.equal(week({ ...S, hours: set })?.url, '/people');
   assert.equal(week({ ...S, hours: set, people: [] }), null);
+  const full = {
+    ...S.plan,
+    weeks: [{ start: '2027-01-11', openMin: 3000, mustMin: 3150 }],
+  };
+  assert.equal(
+    week({ ...S, hours: set, people: [], plan: full })?.body,
+    'Take out 2 h 30 min: more has to happen than fits.'
+  );
 });
 
 test('alerts: what is at risk, most pressing first', () => {

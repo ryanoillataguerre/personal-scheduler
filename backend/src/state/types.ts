@@ -17,6 +17,8 @@ export interface BlockDto {
   start: number;
   end: number;
   status: 'planned' | 'done';
+  /** It ended while the server was off, and waits for an answer. */
+  held: boolean;
 }
 
 export const toBlockDto = (b: Block): BlockDto => ({
@@ -25,6 +27,7 @@ export const toBlockDto = (b: Block): BlockDto => ({
   start: b.start.getTime(),
   end: b.end.getTime(),
   status: b.status.toLowerCase() as BlockDto['status'],
+  held: b.held,
 });
 
 /**
@@ -44,7 +47,7 @@ export interface State {
   /** Open and recently finished tasks, and the habit occurrences on the plan. */
   tasks: TaskDto[];
   habits: (HabitDto & { progress: HabitProgress })[];
-  /** Blocks from today on. */
+  /** Blocks from today on, and earlier ones that are held for an answer. */
   blocks: BlockDto[];
   hours: Hours;
   settings: Settings;

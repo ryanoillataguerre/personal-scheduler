@@ -76,7 +76,7 @@ test("a user's state holds their own data in the shape the app expects", async (
       ['string', 'planned', at('2026-12-14T09:00'), at('2026-12-14T09:30')],
     ]
   );
-  assert.deepEqual(s.plan.unscheduled, [{ taskId, minutes: 60 }]);
+  assert.deepEqual(s.plan.unscheduled, [{ taskId, minutes: 60, why: 'hours' }]);
   assert.equal(s.plan.at, NOW);
   assert.equal(s.settings.horizonDays, 14);
   assert.deepEqual(Object.keys(s.hours), [

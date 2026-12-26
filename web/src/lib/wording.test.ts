@@ -5,12 +5,15 @@ import {
   blockNames,
   blocksText,
   dueInfo,
+  fitText,
   habitRepeats,
   habitStatus,
   habitNoRoom,
   lateNotice,
   noRoomMinutes,
+  stuckTasks,
   waiting,
+  whyNoRoom,
 } from '@/lib/wording';
 import type { Habit, State, Task } from '@/types/api';
 
@@ -73,7 +76,7 @@ const state = (o: Partial<State> = {}) =>
     tasks: [],
     habits: [],
     settings: { zone: LA, horizonDays: 14 },
-    plan: { at: NOW, unscheduled: [], urgent: [], late: [], lastMissed: null, busy: [] },
+    plan: { at: NOW, unscheduled: [], urgent: [], late: [], lastMissed: null, busy: [], weeks: [] },
     ...o,
   }) as unknown as State;
 
@@ -96,12 +99,12 @@ describe('deadlines', () => {
       text: 'Overdue, was due Fri, Dec 4',
       warn: true,
     });
-    const late = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: ['t1'], lastMissed: null, busy: [] } });
+    const late = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: ['t1'], lastMissed: null, busy: [], weeks: [] } });
     expect(dueInfo(task({ dueDate: '2026-12-08' }), late, EN)).toEqual({
       text: "Due tomorrow, won't be finished in time",
       warn: true,
     });
-    const urgent = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: [], lastMissed: null, busy: [] } });
+    const urgent = state({ plan: { at: NOW, unscheduled: [], urgent: ['t1'], late: [], lastMissed: null, busy: [], weeks: [] } });
     expect(dueInfo(task({ dueDate: '2026-12-08' }), urgent, EN)).toEqual({
       text: 'Due tomorrow, moved to the front',
       warn: false,
@@ -130,7 +133,7 @@ describe('notices on the main screen', () => {
     urgent: [],
     late,
     lastMissed: null,
-      busy: [],
+      busy: [], weeks: [],
   });
 
   it('finds the one-off tasks that found no room, and how much of each', () => {
@@ -290,5 +293,65 @@ describe('habits', () => {
       'Starts next week',
       'Nothing planned',
     ]);
+  });
+});
+
+describe('why a task found no room', () => {
+  const says = (
+    why: 'hours' | 'gap' | 'full' | undefined,
+    o: Partial<Task> = {},
+  ) =>
+    whyNoRoom(
+      { plan: { unscheduled: [{ taskId: 't1', minutes: 60, why }] } } as never,
+      task(o),
+    );
+  it('says what is missing', () => {
+    expect(says('hours')).toBe('No hours it can go in');
+    expect(says('hours', { blocks: ['focus'] })).toBe('No hours named focus');
+    expect(says('gap', { minChunkMin: 90 })).toBe(
+      'No free stretch of 1 h 30 min',
+    );
+    expect(says('full')).toBe('Other work has the time');
+  });
+  it('says nothing it does not know', () => {
+    expect(says(undefined)).toBeNull();
+    expect(says('full', { id: 'other' })).toBeNull();
+  });
+});
+
+describe('whether a week fits', () => {
+  it('says what is open and what has to happen', () => {
+    expect(
+      fitText({ start: '2027-01-11', openMin: 600, mustMin: 120 }),
+    ).toEqual({
+      text: '10 h open, 2 h has to happen.',
+      over: false,
+    });
+  });
+  it('says when there is nothing', () => {
+    expect(fitText({ start: '2027-01-11', openMin: 0, mustMin: 0 }).text).toBe(
+      'no hours open, nothing due.'
+    );
+  });
+  it('warns when more has to happen than fits', () => {
+    const { text, over } = fitText({
+      start: '2027-01-11',
+      openMin: 60,
+      mustMin: 120,
+    });
+    expect(over).toBe(true);
+    expect(text).toContain('That is 1 h too much');
+  });
+});
+
+describe('tasks that keep slipping', () => {
+  it('asks about open tasks that came off the plan three times', () => {
+    const tasks = [
+      task({ id: 'a', missedCount: 3 }),
+      task({ id: 'b', missedCount: 2 }),
+      task({ id: 'c', missedCount: 5, status: 'done' }),
+      task({ id: 'd', missedCount: 5, habitId: 'h' }),
+    ];
+    expect(stuckTasks({ tasks }).map((t) => t.id)).toEqual(['a']);
   });
 });

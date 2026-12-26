@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { StuckNotice } from "@/components/plan/StuckNotice";
 import { useUi } from "@/contexts/UiContext";
 import { when } from "@/lib/format";
-import { lateNotice } from "@/lib/wording";
+import { lateNotice, stuckTasks } from "@/lib/wording";
 import type { State } from "@/types/api";
 
 /**
@@ -43,6 +44,9 @@ export function Notices({ state: S }: { state: State }) {
             </button>
           </p>
         ))}
+      {stuckTasks(S).map((t) => (
+        <StuckNotice key={t.id} task={t} />
+      ))}
       {late && <p className="notice">{late}</p>}
     </>
   );

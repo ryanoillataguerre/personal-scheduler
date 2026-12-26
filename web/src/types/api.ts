@@ -150,17 +150,33 @@ export interface Block {
   start: number;
   end: number;
   status: 'planned' | 'done';
+  /** It ended while the server was off, and waits for an answer. */
+  held?: boolean;
 }
 
 export interface PlanInfo {
   /** When the plan was last rebuilt. 0 for never. */
   at: number;
-  unscheduled: { taskId: string; minutes: number }[];
+  /**
+   * What found no room, and why. hours: there are none it may go in. gap: none
+   * as long as its smallest piece. full: other work has them.
+   */
+  unscheduled: { taskId: string; minutes: number; why?: 'hours' | 'gap' | 'full' }[];
   urgent: string[];
   late: string[];
   lastMissed: { at: number; count: number } | null;
   /** The calendar's busy time the plan was built around, in time order. */
   busy: { start: number; end: number }[];
+  /** This week and the next, as far as the plan covers them. */
+  weeks: WeekFit[];
+}
+
+/** One week's hours against what has to happen in it. */
+export interface WeekFit {
+  /** Its Monday, "YYYY-MM-DD". */
+  start: string;
+  openMin: number;
+  mustMin: number;
 }
 
 /** What the plan would be with a task added or changed. Nothing is saved. */

@@ -24,6 +24,7 @@ import UsersService from '../users/service.js';
 import { withUserLock } from '../utils/lock.js';
 import logger from '../utils/logger.js';
 import dbClient, { Db, toJson, withTx } from '../utils/prisma.js';
+import { weekFits, whyNoRoom } from './fit.js';
 import {
   EMPTY_PLAN,
   GRANULARITY_MIN,
@@ -32,6 +33,10 @@ import {
 } from './types.js';
 
 const MIN = 60_000;
+/** With the last plan older than this, the server was off: it plans every few minutes. */
+const DOWN_MIN = 30;
+/** How long a block that ended meanwhile waits for an answer. */
+const HOLD_DAYS = 2;
 
 /** A start date means from the beginning of that day, in the user's time zone. */
 export const startTime = (date: string, zone: string): number =>
@@ -120,11 +125,15 @@ class PlanService {
    * The planning step itself. It runs as one transaction, so the plan is
    * never half-updated. `now` and `busy` are passed in, which is what lets
    * tests run it against a clock they control.
+   *
+   * With `wasDown`, the server was off until now, and nobody could mark what
+   * ended meanwhile. Those blocks are held for an answer.
    */
   async planNow(
     userId: string,
     now: number,
-    busy: Interval[]
+    busy: Interval[],
+    wasDown = false
   ): Promise<PlanInfo> {
     return withTx(
       this.db,
@@ -140,7 +149,7 @@ class PlanService {
         // 1. A block that ended, plus the grace period, without being marked done
         //    was missed. Record that and remove it; its minutes go back to the
         //    task automatically because only done blocks count as progress.
-        const missed = await tx.block.findMany({
+        const over = await tx.block.findMany({
           where: {
             userId,
             status: 'Planned',
@@ -149,6 +158,15 @@ class PlanService {
             task: { fixedAt: null },
           },
         });
+        const holding = now - HOLD_DAYS * 24 * 60 * MIN;
+        const held = over.filter(
+          (b) => (b.held || wasDown) && b.end.getTime() > holding
+        );
+        await tx.block.updateMany({
+          where: { userId, id: { in: held.map((b) => b.id) }, held: false },
+          data: { held: true },
+        });
+        const missed = over.filter((b) => !held.includes(b));
         const missedByTask = new Map<string, number>();
         for (const b of missed) {
           missedByTask.set(b.taskId, (missedByTask.get(b.taskId) ?? 0) + 1);
@@ -187,7 +205,13 @@ class PlanService {
 
         // 4. Plan everything that is left.
         const tasks = await tx.task.findMany({
-          where: { userId, status: 'Open', fixedAt: null },
+          where: {
+            userId,
+            status: 'Open',
+            fixedAt: null,
+            // Not a habit's day that is over and only waits for an answer.
+            OR: [{ periodEnd: null }, { periodEnd: { gt: new Date(now) } }],
+          },
         });
         const habits = new Map(
           (await tx.habit.findMany({ where: { userId, deletedAt: null } })).map(
@@ -307,7 +331,15 @@ class PlanService {
 
         const info: PlanInfo = {
           at: now,
-          unscheduled: result.unscheduled,
+          unscheduled: result.unscheduled.map((u) => ({
+            ...u,
+            why: whyNoRoom(
+              schedTasks.find((t) => t.id === u.taskId)!,
+              windows,
+              blocked,
+              now
+            ),
+          })),
           urgent: result.urgent,
           late: result.late,
           lastMissed,
@@ -321,6 +353,14 @@ class PlanService {
                 end: Math.min(b.end, horizonEnd),
               }))
           ),
+          weeks: weekFits({
+            now,
+            zone: s.zone,
+            horizonEnd,
+            tasks: schedTasks,
+            windows,
+            busy: blocked,
+          }),
         };
         await tx.userSettings.update({
           where: { userId },
@@ -443,9 +483,12 @@ class PlanService {
         : await google.fetchBusy(userId, now, until)),
       ...(await calendars.busy(userId, now, until)),
     ];
-    const info = await withUserLock(userId, () =>
-      this.planNow(userId, Date.now(), busy)
-    );
+    const info = await withUserLock(userId, async () => {
+      // Read under the lock: a plan made meanwhile means the server is back.
+      const { at } = await this.getInfo(userId);
+      const wasDown = at > 0 && Date.now() - at > DOWN_MIN * MIN;
+      return this.planNow(userId, Date.now(), busy, wasDown);
+    });
     const synced = syncCalendar(userId, google);
     if (syncInBackground) {
       // syncEvents keeps its own failures for the app to show. This is for
