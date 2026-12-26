@@ -11,6 +11,7 @@ import type {
   Hours,
   Invite,
   Member,
+  NoticeSetup,
   PersonInput,
   PlanPreview,
   ReadFacts,
@@ -143,6 +144,19 @@ export const settings = {
     apiClient.request<State>({ method: 'PUT', path: '/settings', body: value }),
 };
 
+const noticeSetup = (method: 'GET' | 'POST' | 'DELETE', path: string, body?: object) =>
+  apiClient.request<NoticeSetup>({ method, path: `/notices${path}`, body });
+
+/** Notifications on this browser and others. None of these answer with the State. */
+export const notices = {
+  setup: () => noticeSetup('GET', ''),
+  addDevice: (subscription: PushSubscriptionJSON) =>
+    noticeSetup('POST', '/devices', subscription),
+  removeDevice: (endpoint: string) => noticeSetup('DELETE', '/devices', { endpoint }),
+  /** Send one now, to see that it arrives. */
+  test: () => noticeSetup('POST', '/test'),
+};
+
 export const google = {
   disconnect: () => post('/google/disconnect'),
 };
@@ -205,6 +219,7 @@ export const api = {
   hours,
   people,
   settings,
+  notices,
   google,
   calendars,
   backups,

@@ -13,6 +13,7 @@ const OPEN = new Set([
   '/not-invited',
   '/robots.txt',
   '/manifest.webmanifest',
+  '/sw.js',
   '/icon.svg',
   '/icon-180.png',
   '/icon-512.png',

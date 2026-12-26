@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { BlockActions } from "@/components/plan/BlockActions";
 import { Unreachable } from "@/components/ui/Unreachable";
 import { useAppState } from "@/contexts/StateContext";
 import { useUi } from "@/contexts/UiContext";
@@ -110,12 +110,25 @@ export default function ReviewPage() {
           </div>
 
           {waiting.length > 0 && (
-            <p className="card">
-              {`${plural(waiting.length, "block")} ended without being marked. `}
-              <Link className="textlink" href="/">
-                Mark them on the main screen
-              </Link>
-            </p>
+            <div className="card">
+              <p className="cardhead">
+                {`${plural(waiting.length, "block")} to confirm`}
+              </p>
+              <ul className="waitlist">
+                {waiting.map((b) => {
+                  const task = tasks.get(b.taskId);
+                  return task ? (
+                    <li key={b.id}>
+                      <b>{task.title}</b>
+                      <small className="muted">
+                        {`${clockTime(b.start, zone)} to ${clockTime(b.end, zone)}`}
+                      </small>
+                      <BlockActions block={b} task={task} state={S} />
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </div>
           )}
 
           {review.today.outcomes.length > 0 && (
