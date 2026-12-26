@@ -651,3 +651,37 @@ test("a paused habit, or someone else's, takes no logged time", async () => {
   );
   assert.equal((await blocks(id, 'done')).length, 0);
 });
+
+test("a habit's notes are carried by its occurrences, and edits reach the open ones", async () => {
+  const userId = await makeUser(HOURS);
+  const id = await create(
+    userId,
+    { ...base, title: 'Job hunt', kind: 'daily', notes: 'Referrals first.' },
+    at('2026-12-07T08:00')
+  );
+  await plan.planNow(userId, at('2026-12-07T08:00'), []);
+  assert.equal((await occurrences(id))[0].notes, 'Referrals first.');
+
+  // An edit that says nothing about notes keeps them.
+  await habits.update(userId, id, { priority: 1 });
+  assert.equal(
+    (await dbClient.habit.findUniqueOrThrow({ where: { id } })).notes,
+    'Referrals first.'
+  );
+
+  // Finish Monday's, then rewrite the notes: the finished one keeps what it had.
+  await blocksService.complete(
+    userId,
+    (await blocks(id))[0].id,
+    at('2026-12-07T09:30')
+  );
+  await habits.update(userId, id, { notes: 'Then recruiters.' });
+  await plan.planNow(userId, at('2026-12-07T09:35'), []);
+  const rows = await occurrences(id);
+  assert.deepEqual(
+    [rows[0].status, rows[0].notes, rows[1].notes],
+    ['Done', 'Referrals first.', 'Then recruiters.']
+  );
+  // The calendar event shows notes, so the change is queued for Google.
+  assert.equal((await blocks(id, 'planned'))[0].synced, false);
+});

@@ -32,6 +32,7 @@ const columns = (h: HabitInput) => ({
   maxPerDayMin: h.maxPerDayMin,
   allowedBlocks: h.blocks,
   tags: h.tags,
+  notes: h.notes,
   days: h.days,
   timeFrom: h.timeFrom,
   timeTo: h.timeTo,
@@ -147,6 +148,7 @@ class HabitsService {
             minChunkMin: shape(h).minChunk,
             allowedBlocks: h.allowedBlocks,
             tags: h.tags,
+            notes: h.notes,
             createdAt: h.createdAt,
             habitId: id,
             periodStart,
@@ -245,6 +247,7 @@ class HabitsService {
                 maxPerDayMin: c.maxPerDay,
                 allowedBlocks: h.allowedBlocks,
                 tags: h.tags,
+                notes: h.notes,
                 // Occurrences rank by when the habit was made, not when the row was.
                 createdAt: h.createdAt,
                 habitId: h.id,
@@ -264,7 +267,8 @@ class HabitsService {
         const shown =
           row.title !== h.title ||
           row.priority !== h.priority ||
-          !sameList(row.tags, h.tags);
+          !sameList(row.tags, h.tags) ||
+          row.notes !== h.notes;
         const changed =
           shown ||
           row.durationMin !== target ||
@@ -284,6 +288,7 @@ class HabitsService {
               maxPerDayMin: c.maxPerDay,
               allowedBlocks: h.allowedBlocks,
               tags: h.tags,
+              notes: h.notes,
             },
           });
         }

@@ -29,6 +29,8 @@ export interface HabitInput {
   blocks: string[];
   /** Labels for organizing and filtering. Its occurrences carry them too. */
   tags: string[];
+  /** What to do in it, or anything to remember. Shown on its calendar events. */
+  notes: string;
   /** ISO weekdays it is kept to. Empty for any day. */
   days: number[];
   /** A set time of day, "HH:MM". Both null for none. */
@@ -71,6 +73,7 @@ export const toHabitDto = (h: Habit): HabitDto => ({
   maxPerDayMin: h.maxPerDayMin,
   blocks: h.allowedBlocks,
   tags: h.tags,
+  notes: h.notes,
   days: h.days,
   timeFrom: h.timeFrom,
   timeTo: h.timeTo,

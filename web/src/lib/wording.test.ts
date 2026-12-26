@@ -52,6 +52,7 @@ const habit = (o: Partial<Habit> = {}): Habit => ({
   maxPerDayMin: null,
   blocks: [],
   tags: [],
+  notes: '',
   days: [],
   timeFrom: null,
   timeTo: null,
